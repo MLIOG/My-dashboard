@@ -1,0 +1,6 @@
+# Private data
+data/
+*recovery-code*
+dashboard-backup-*
+dashboard-*.zip
+node_modules/

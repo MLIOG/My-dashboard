@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Anything not listed here is refused.
+    match /users/{uid} {
+      function owner() {
+        return request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true;
+      }
+      match /vault/main {
+        allow get: if owner();
+        allow create, update: if owner()
+          && request.resource.data.keys().hasOnly(['data', 'at'])
+          && request.resource.data.data is string && request.resource.data.data.size() < 5000
+          && request.resource.data.at == request.time;
+      }
+      match /items/{id} {
+        allow read, delete: if owner();
+        allow create, update: if owner()
+          && request.resource.data.keys().hasAll(['v', 'iv', 'ct', 'at'])
+          && request.resource.data.keys().hasOnly(['v', 'iv', 'ct', 'at'])
+          && request.resource.data.v == 1
+          && request.resource.data.iv is string && request.resource.data.iv.size() < 40
+          && request.resource.data.ct is string && request.resource.data.ct.size() < 900000
+          && request.resource.data.at == request.time;
+      }
+    }
+  }
+}
