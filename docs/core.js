@@ -20,7 +20,7 @@ export const pref = {
   set(k, v) { try { localStorage.setItem('dash-' + k, JSON.stringify(v)); } catch { /* storage blocked */ } }
 };
 /* ----- synced preferences ----- */
-export const settings = () => ({ theme: 'system', weekStart: 1, ...(get('settings') || {}) });
+export const settings = () => ({ theme: 'system', accent: 'ember', currency: 'EUR', weekStart: 1, budgets: {}, routine: [{ name: 'Sleep', hours: 8 }, { name: 'Work or study', hours: 8 }, { name: 'Essentials', hours: 2 }], ...(get('settings') || {}) });
 export const setSetting = patch => save({ ...settings(), ...patch, id: 'settings', type: 'settings' });
 
 /* ----- saving ----- */

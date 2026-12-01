@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://*.firebaseapp.com https://*.web.app; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0b6670">
+<meta name="theme-color" content="#b64f27">
 <title>Dashboard</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -16,9 +16,12 @@
 <body>
 <div id="gate"><p class="soft">Opening…</p></div>
 <div id="app" hidden>
-  <header><input type="search" id="find" placeholder="Search everything" aria-label="Search everything"><span id="sync" role="status"></span><button type="button" class="plain" id="gear">Settings</button><button type="button" class="plain" id="lock">Lock</button></header>
-  <nav id="nav" aria-label="Sections"></nav>
+  <header id="top"></header>
+  <aside id="side" aria-label="Sections"></aside>
   <main id="main"></main>
+  <aside id="panel" aria-label="Calendar and timeline"></aside>
+  <nav id="bar" aria-label="Main sections"></nav>
+  <div id="scrim"></div>
 </div>
 <script type="module" src="app.js"></script>
 </body>

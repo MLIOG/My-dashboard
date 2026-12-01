@@ -1,60 +1,75 @@
 import { firebaseConfig } from './config.js';
 import { localStore } from './store-local.js';
-import { state, bus, settings, lock, emit, pref } from './core.js';
+import { state, bus, settings, lock, pref } from './core.js';
 import { el, today } from './util.js';
 import { gate } from './gates.js';
-import { views, go, setQuery } from './views.js';
+import { iconBtn, flushAll } from './ui.js';
+import { nav, here } from './nav.js';
+import { drawSidebar, drawBar } from './sidebar.js';
+import { plan, tagView } from './tasks.js';
+import { home } from './today.js';
+import { week } from './week.js';
+import { board } from './board.js';
+import { calendar } from './calendar.js';
+import { notes } from './notes.js';
+import { askView } from './ask.js';
+import { finance } from './finance.js';
+import { lists } from './lists.js';
+import { settingsView } from './settings.js';
+import { panel } from './timeline.js';
+import { palette } from './palette.js';
 
 // Refuse to run inside another site's frame.
 if (top !== self) { document.body.textContent = ''; throw new Error('framed'); }
 
 const $ = id => document.getElementById(id);
-const VIEWS = [['home', 'Home'], ['plan', 'Plan'], ['notes', 'Notes'], ['calendar', 'Calendar'], ['ask', 'Ask']];
-let update = null, shown = null, day = today();
-for (const [v, label] of VIEWS) $('nav').append(el('button', { type: 'button', textContent: label, onclick: () => go(v), id: 'nav-' + v }));
-$('gear').onclick = () => go('settings');
-$('lock').onclick = () => lock();
-let back = 'home';
-$('find').oninput = e => {
-  setQuery(e.target.value);
-  if (e.target.value && shown !== 'search') { back = shown; go('search'); } else if (!e.target.value && shown === 'search') go(back); else update?.();
-};
+const views = { home, week, plan, board, calendar, notes, finance, lists, ask: askView, tag: tagView, settings: settingsView };
+const NAMES = { home: 'Today', week: 'Week', plan: 'Plan', board: 'Priorities', calendar: 'Calendar', notes: 'Notes', finance: 'Finance', lists: 'Collections', ask: 'Ask', tag: 'Tag', settings: 'Settings' };
+const PANEL = ['home', 'plan', 'week'];
+let update = null, side = null, shown = null, day = today();
+const drawer = which => { $('app').classList.toggle('sideopen', which === 'side'); $('app').classList.toggle('panelopen', which === 'panel'); };
+
+const toggleSide = () => drawer($('app').classList.contains('sideopen') ? '' : 'side');
+function sidebar() { drawSidebar($('side'), shown, () => drawer()); drawBar($('bar'), shown, toggleSide, () => drawer()); showSync(); }
+$('top').append(iconBtn('menu', 'Menu', () => drawer('side')), el('b', { id: 'topname' }), iconBtn('search', 'Search', palette), iconBtn('panel', 'Timeline', () => drawer('panel'), 'plain paneltoggle'));
+$('scrim').onclick = () => drawer();
+addEventListener('keydown', e => { if (e.key === 'Escape') drawer(); });
+
 function route() {
   if (!state.key || !state.ready || state.screenLocked) return;
-  const v = views[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
-  update?.leave?.(); update = null; shown = v;
-  if (v !== 'search') { $('find').value = ''; setQuery(''); }
+  const v = views[here()] ? here() : 'home';
+  flushAll(); update?.leave?.(); update = null; shown = v;
   const root = el('div', { className: 'view v-' + v }); $('main').replaceChildren(root);
   update = views[v](root);
-  for (const b of $('nav').children) b.setAttribute('aria-current', b.id === 'nav-' + v ? 'page' : 'false');
-  document.title = v === 'home' ? 'Dashboard' : `${v[0].toUpperCase()}${v.slice(1)} · Dashboard`;
-  $('main').scrollTop = 0;
+  const withPanel = PANEL.includes(v); $('app').classList.toggle('nopanel', !withPanel);
+  if (withPanel && !side) side = panel($('panel')); else if (!withPanel) { side?.leave(); side = null; $('panel').replaceChildren(); } else side();
+  $('topname').textContent = NAMES[v]; document.title = v === 'home' ? 'Dashboard' : `${NAMES[v]} · Dashboard`;
+  $('main').scrollTop = 0; sidebar();
 }
 addEventListener('hashchange', route);
+bus.addEventListener('reload', route);
 function theme() {
-  const t = state.key ? settings().theme : pref.get('theme', 'system');
-  pref.set('theme', t);
-  if (t === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+  const s = state.key ? settings() : { theme: pref.get('theme', 'system'), accent: pref.get('accent', 'ember') }, r = document.documentElement;
+  pref.set('theme', s.theme); pref.set('accent', s.accent); r.dataset.accent = s.accent;
+  if (s.theme === 'system') r.removeAttribute('data-theme'); else r.dataset.theme = s.theme;
 }
-bus.addEventListener('change', () => { if (state.key && state.ready && !state.screenLocked) { theme(); update?.(); } });
-function sync() {
-  const s = $('sync');
-  s.textContent = state.saveError ? 'Not saved' : !navigator.onLine && state.store?.mode === 'firebase' ? 'Offline' : state.pending ? 'Saving…' : '';
-  s.title = state.saveError; s.className = state.saveError ? 'error' : 'soft';
+bus.addEventListener('change', () => { if (state.key && state.ready && !state.screenLocked && shown) { theme(); update?.(); side?.(); sidebar(); } });
+function showSync() {
+  const s = $('sync'); if (!s) return;
+  s.textContent = state.saveError ? 'Not saved. ' + state.saveError : !navigator.onLine && state.store?.mode === 'firebase' ? 'Offline, syncs later' : state.pending ? 'Saving…' : '';
+  s.className = state.saveError ? 'error' : 'soft';
 }
-bus.addEventListener('sync', sync); addEventListener('online', sync); addEventListener('offline', sync);
+bus.addEventListener('sync', showSync); addEventListener('online', showSync); addEventListener('offline', showSync);
 bus.addEventListener('gate', async () => {
-  if (!state.key || state.screenLocked) { update?.leave?.(); update = null; shown = null; $('main').replaceChildren(); document.title = 'Dashboard'; document.getElementById('toast')?.remove(); }
+  if (!state.key || state.screenLocked) { update?.leave?.(); side?.leave(); update = side = shown = null; $('main').replaceChildren(); $('panel').replaceChildren(); $('side').replaceChildren(); $('bar').replaceChildren(); drawer(); document.title = 'Dashboard'; $('toast')?.remove(); }
   await gate(); theme(); route();
 });
-setInterval(() => { if (day !== today()) { day = today(); if (shown && shown !== 'notes' && shown !== 'ask') route(); } }, 30000);
+setInterval(() => { if (day !== today()) { const was = day; day = today(); if (nav.date === was) nav.date = day; if (shown === 'home') route(); else { update?.(); side?.(); } } }, 30000);
 addEventListener('beforeunload', e => { if (state.pending && state.store?.mode === 'local') e.preventDefault(); });
 
 theme();
 (async () => {
-  try {
-    state.store = firebaseConfig ? (await import('./store-firebase.js')).firebaseStore(firebaseConfig) : localStore();
-  } catch (e) {
+  try { state.store = firebaseConfig ? (await import('./store-firebase.js')).firebaseStore(firebaseConfig) : localStore(); } catch (e) {
     $('gate').replaceChildren(el('p', { className: 'error', textContent: 'Could not start. Check the internet connection and config.js, then reload.' })); console.error(e); return;
   }
   state.store.onAuth(u => {
