@@ -7,7 +7,7 @@ import { menu, saveMenu, defaultMenu, addDialog } from './sidebar.js';
 import { ai, conn, online, canHost, pcSeen, setHosting, statusLine, disconnect } from './ai.js';
 import { connectDialog } from './connect.js';
 import { PROVIDERS } from './providers.js';
-import { newPass, readPass, signOut } from './gates.js';
+import { newPass, readPass, signOut, setStay } from './gates.js';
 import { addTask } from './tasks.js';
 import { addNote, freeTitle } from './notes.js';
 import { financeCsv } from './finance.js';
@@ -105,13 +105,18 @@ export function settingsView(root) {
       c && action('close', 'Disconnect', 'Removes the saved key. Your answers stay', async () => { await disconnect(); toast('AI disconnected'); })];
   }))();
 
+  const staySwitch = el('input', { type: 'checkbox', className: 'switch', role: 'switch', ariaLabel: 'Stay signed in', onchange: attempt(async () => { const on = staySwitch.checked; try { await setStay(on); } finally { update(); } toast(on ? 'You’ll stay signed in here' : 'You’ll be asked for your passphrase next time'); }) });
+  const stayRow = row('Stay signed in', 'On this device, for up to 30 days between visits. Anyone who can use this browser could open your dashboard. Lock or Sign out ends it.', staySwitch);
+  const lockNote = el('small'), lockRow = el('div', { className: 'srow tall' }, el('div', {}, el('b', { textContent: 'Lock after no activity' }), lockNote), segmented('Lock after no activity', [['5', '5 min'], ['15', '15 min'], ['60', '1 hour'], ['0', 'Never']], () => pref.get('autolock', 15), async v => pref.set('autolock', +v)));
+  live(() => { staySwitch.checked = state.stay; lockNote.textContent = state.stay ? 'Off while you stay signed in' : 'On this device'; })();
   root.append(hero, el('div', { className: 'scards' },
     card('today', 'Appearance', 'How the dashboard looks on all your devices.', el('div', { className: 'themes', role: 'group', ariaLabel: 'Theme' }, themes), el('div', { className: 'swatches', role: 'group', ariaLabel: 'Colour' }, swatches)),
     card('menu', 'Menu', 'Build your own with the + in the sidebar. Right-click or long-press an item to delete it.', menuInfo,
       action('plus', 'Add pages and folders', 'Choose what shows in the menu', () => addDialog()), action('plan', 'Use default menu', 'Planner, Notes, Life and Collections', () => setMenu(defaultMenu(), 'Default menu in use')), action('close', 'Reset menu', 'Start again with only the + sign', () => setMenu([], 'Menu reset'))),
     card('calendar', 'Region', 'Calendar and money.', row('Week starts on', '', segmented('Week starts on', [['1', 'Mon'], ['0', 'Sun'], ['6', 'Sat']], () => s().weekStart, v => setSetting({ weekStart: +v }))), row('Currency', 'Changes the symbol only. Amounts are not converted.', choose('Currency', ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CAD', 'AUD'].map(c => [c, c]), s().currency, v => setSetting({ currency: v })))),
-    card('lock', 'Security', 'Everything is encrypted before it leaves this device.', el('div', { className: 'srow tall' }, el('div', {}, el('b', { textContent: 'Lock after no activity' }), el('small', { textContent: 'On this device' })), segmented('Lock after no activity', [['5', '5 min'], ['15', '15 min'], ['60', '1 hour'], ['0', 'Never']], () => pref.get('autolock', 15), async v => pref.set('autolock', +v))),
-      action('lock', 'Change passphrase', 'You need the current one', () => passBox('Change passphrase', el('div', { className: 'stack' }, newPass('cp')), async raw => { const v = await C.withNewPassphrase(state.vault, raw, readPass('cp')); await state.store.updateVault(v); state.vault = v; toast('Passphrase changed'); })),
+    card('lock', 'Security', 'Everything is encrypted before it leaves this device.', stayRow, lockRow,
+      
+      action('lock', 'Change passphrase', 'You need the current one', () => passBox('Change passphrase', el('div', { className: 'stack' }, newPass('cp')), async raw => { const v = await C.withNewPassphrase(state.vault, raw, readPass('cp')); await state.store.updateVault(v); state.vault = v; if (state.stay) await setStay(true); toast('Passphrase changed'); })),
       action('note', 'New recovery code', 'The old code stops working', () => passBox('New recovery code', hint('The old code stops working.'), async raw => { const r = await C.withNewRecovery(state.vault, raw); await state.store.updateVault(r.vault); state.vault = r.vault; dialog('Your new recovery code', el('div', { className: 'stack' }, el('p', { className: 'code', textContent: r.recovery }), hint('Save it now. It won’t be shown again.')), close => [btn('I’ve saved it', close, 'primary')]); }))),
     card('gear', 'Sign-in', 'How you get into your account.', methods),
     card('ask', 'Your AI', 'Connect the one you want. Only your account uses it.', aiBox),

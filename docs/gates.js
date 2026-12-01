@@ -1,7 +1,8 @@
 // Everything before the dashboard opens: sign in, verify, create passphrase, unlock.
 import * as C from './crypto.js';
 import { state, emit, open, lock, pref } from './core.js';
-import { el, download } from './util.js';
+import { el, download, toast } from './util.js';
+import { remember, recall, forget } from './remember.js';
 
 const box = () => document.getElementById('gate');
 let mode = 'login', run = 0;
@@ -25,14 +26,14 @@ const val = id => document.getElementById(id).value;
 
 function login() {
   const { store } = state, err = () => box().querySelector('.error');
-  const keep = () => document.getElementById('keep').checked;
+  const keep = () => { const on = document.getElementById('keep').checked; pref.set('stay', on); return on; };
   if (mode === 'login') {
     form('Sign in', null, [
       el('button', { type: 'button', className: 'wide', textContent: 'Continue with Google', onclick: async () => { err().textContent = ''; try { await store.signInGoogle(keep()); } catch (e) { err().textContent = e.message; } } }),
       el('p', { className: 'or', textContent: 'or use email' }),
       field('email', 'Email', 'email', 'username'), field('pw', 'Password', 'password', 'current-password'),
-      check('keep', 'Stay signed in on this device', pref.get('keep', false))
-    ], 'Sign in', async () => { pref.set('keep', keep()); await store.signInEmail(val('email').trim(), val('pw'), keep()); },
+      check('keep', 'Stay signed in on this device', pref.get('stay', false))
+    ], 'Sign in', async () => { await store.signInEmail(val('email').trim(), val('pw'), keep()); },
     el('div', { className: 'links' }, link('Create account', () => { mode = 'signup'; login(); }), link('Forgot password', () => { mode = 'reset'; login(); })));
     box().querySelector('button.wide').focus();
   } else if (mode === 'signup') {
@@ -77,19 +78,31 @@ export function showRecovery(code, done) {
     el('label', { className: 'check' }, sure, el('span', { textContent: 'I’ve saved the code' }))
   ], 'Continue', async () => done());
 }
-async function enter(key) { await open(key); emit('gate'); }
+// The browser keeps the key only if asked to.
+export async function setStay(on, login = true) {
+  pref.set('stay', on);
+  if (on) { await state.store.stay?.(true); await remember(state.user.uid, state.vault, state.key); } else { await forget(state.user.uid); if (login) await state.store.stay?.(false); } // unlocking without the tick leaves the sign-in as it was
+  state.stay = on;
+}
+const stayBox = () => [check('stay', 'Stay signed in on this device', pref.get('stay', false)), el('p', { className: 'hint', textContent: 'For up to 30 days between visits. Anyone who can use this browser could open your dashboard, so use it only on your own device.' })];
+const wantsStay = () => document.getElementById('stay')?.checked || false;
+async function enter(key, stay = false) {
+  await open(key);
+  try { await setStay(stay, false); } catch (e) { toast(e.message); }
+  emit('gate');
+}
 function create() {
-  form('Choose a passphrase', 'It encrypts everything before it leaves this device, so use something different from any password. Four or five unrelated words work well.', newPass(), 'Create', async () => {
-    const pass = readPass(); const v = await C.createVault(pass);
+  form('Choose a passphrase', 'It encrypts everything before it leaves this device, so use something different from any password. Four or five unrelated words work well.', [...newPass(), ...stayBox()], 'Create', async () => {
+    const pass = readPass(), stay = wantsStay(); const v = await C.createVault(pass);
     await state.store.createVault(v.vault); state.vault = v.vault;
-    showRecovery(v.recovery, () => enter(v.key));
+    showRecovery(v.recovery, () => enter(v.key, stay));
   }, state.store.mode === 'firebase' && el('div', { className: 'links' }, link('Sign out', signOut)));
 }
 function unlock() {
-  form('Unlock', state.screenLocked ? 'Still answering questions from your phone.' : state.user.email, [field('pass', 'Passphrase', 'password', 'current-password')], 'Unlock', async () => {
+  form('Unlock', state.screenLocked ? 'Still answering questions from your phone.' : state.user.email, [field('pass', 'Passphrase', 'password', 'current-password'), ...stayBox()], 'Unlock', async () => {
     const secret = { passphrase: val('pass') };
-    if (state.screenLocked) { await C.openRaw(state.vault, secret); state.screenLocked = false; emit('gate'); return; }
-    await enter(await C.openVault(state.vault, secret));
+    if (state.screenLocked) { await C.openRaw(state.vault, secret); state.screenLocked = false; await setStay(wantsStay(), false).catch(e => toast(e.message)); emit('gate'); return; }
+    await enter(await C.openVault(state.vault, secret), wantsStay());
   }, el('div', { className: 'links' }, link('Use recovery code', recover), state.store.mode === 'firebase' && link('Sign out', signOut)));
 }
 function recover() {
@@ -128,6 +141,9 @@ export async function gate() {
     const vault = await state.store.getVault();
     if (mine !== run) return;
     state.vault = vault;
+    const kept = vault && await recall(state.user.uid, vault);
+    if (mine !== run) return;
+    if (kept) { state.stay = true; await open(kept); emit('gate'); return; }
     if (vault) unlock(); else create();
   } catch (e) {
     if (mine === run) form('Can’t open your account', e.message, [], 'Try again', async () => gate(), el('div', { className: 'links' }, state.store.mode === 'firebase' && link('Sign out', signOut)));

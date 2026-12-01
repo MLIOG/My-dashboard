@@ -45,6 +45,7 @@ export function firebaseStore(config) {
     reloadUser: wrap(async () => { await auth.currentUser.reload(); await auth.currentUser.getIdToken(true); return pack(auth.currentUser); }),
     linkGoogle: wrap(async () => { await A.linkWithPopup(auth.currentUser, google()); return pack(auth.currentUser); }),
     addPassword: wrap(async pw => { const u = auth.currentUser; await A.linkWithCredential(u, A.EmailAuthProvider.credential(u.email, pw)); return pack(u); }),
+    stay: wrap(on => stay(on)),
     signOut: () => A.signOut(auth),
 
     getVault: wrap(async () => {

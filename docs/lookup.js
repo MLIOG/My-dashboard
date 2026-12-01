@@ -25,7 +25,7 @@ async function wikipedia(title, key, signal) {
   const fits = p => !test || test.test(p.description || '') || test.test(p.title), want = title.toLowerCase(), same = p => p.title.replace(/ \([^)]*\)$/, '').toLowerCase() === want;
   const good = list.filter(p => fits(p) || same(p));
   return (test && good.length ? good : list).sort((a, b) => fits(b) - fits(a) || same(b) - same(a) || a.index - b.index).slice(0, 6).map(p => ({
-    title: p.title.replace(/ \([^)]*\)$/, ''), year: yearIn(p.title) || (/born|\d{4}[–-]\d{4}/.test(p.description || '') ? null : yearIn(p.description)) || yearOfText(p.extract), sub: p.description || '', genre: '', desc: short(p.extract), image: p.thumbnail?.source || '', source: { name: 'Wikipedia', url: p.fullurl }
+    title: p.title.replace(/ \([^)]*\)$/, ''), year: yearIn(p.title) || (/born|\d{4}[–-]\d{4}/.test(p.description || '') ? null : yearIn(p.description)) || yearOfText(p.extract), sub: p.description || '', genre: '', desc: short(p.extract), image: p.thumbnail?.source || '', fit: fits(p), source: { name: 'Wikipedia', url: p.fullurl }
   }));
 }
 async function tvmaze(title, signal) {

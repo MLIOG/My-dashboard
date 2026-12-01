@@ -5,6 +5,7 @@ import { btn, hint, head, dialog, fill, choose, field, icon, confirmBox } from '
 import { nav, openList } from './nav.js';
 import { allLists, statusName } from './listdata.js';
 import { lookupDialog, picture, sourceLink } from './lookup.js';
+import { importDialog, fillDialog, missing } from './importlist.js';
 
 let filter = '', sort = 'rating';
 function stars(e, onRate) {
@@ -27,7 +28,7 @@ export function lists(root) {
   const tabs = el('div', { className: 'tabs' }), bar = el('div', { className: 'row' }), out = el('div', { className: 'entries' });
   const list = () => allLists().find(l => l.key === nav.list) || allLists()[0];
   const input = el('input', { type: 'text', placeholder: 'Add a title', ariaLabel: 'Add a title', maxLength: 150, autocomplete: 'off' });
-  root.append(head('Collections', btn('New list', newList)), tabs, el('form', { className: 'adder', onsubmit: attempt(async e => {
+  root.append(head('Collections', btn('Import list', () => importDialog(k => { if (k) { nav.list = k; filter = ''; update(); } })), btn('New list', newList)), tabs, el('form', { className: 'adder', onsubmit: attempt(async e => {
     e.preventDefault(); const v = input.value.trim(); if (!v) return input.focus(); const l = list();
     lookupDialog(v, l.key, async x => { await add(l, x.title, { year: x.year, genre: x.genre, desc: x.desc, cover: x.cover, source: x.source }); input.value = ''; }, close => btn('Add without details', async () => { await add(l, v); input.value = ''; close(); }));
   }) }, input, el('button', { className: 'primary', textContent: 'Find' }), btn('Add', async () => { const v = input.value.trim(); if (!v) return input.focus(); await add(list(), v); input.value = ''; })), bar, out);
@@ -41,6 +42,7 @@ export function lists(root) {
     fill(tabs, () => allLists().map(x => { const b = btn(x.name, () => { nav.list = x.key; filter = ''; update(); }, 'tab'); b.append(el('span', { className: 'count', textContent: all('entry').filter(e => e.list === x.key).length })); b.setAttribute('aria-pressed', x.key === l.key); return b; }));
     fill(bar, () => [choose('Show', [['', 'Everything'], ['fav', 'Favourites'], ...l.status.map((s, i) => [i, s])], filter, v => { filter = v; document.activeElement.blur(); update(); }), choose('Sort', [['rating', 'Best rated'], ['title', 'A to Z'], ['new', 'Newest']], sort, v => { sort = v; document.activeElement.blur(); update(); }),
       mine.some(e => e.status === 0) && btn('Pick one for me', () => { const p = mine.filter(e => e.status === 0), e = p[Math.floor(Math.random() * p.length)]; dialog('How about', el('p', { className: 'bigpick', textContent: e.title }), close => [btn('Close', close), btn('Start it', async () => { await save({ ...get(e.id), status: 1 }); close(); }, 'primary')]); }),
+      missing(l.key).length > 0 && btn(`Fill in details (${missing(l.key).length})`, () => fillDialog(l.key)),
       l.id && btn('Rename', () => { const i = el('input', { type: 'text', value: l.name, maxLength: 40, ariaLabel: 'List name' }); dialog('Rename list', i, close => [btn('Cancel', close), btn('Rename', async () => { if (!i.value.trim()) throw new Error('Give the list a name.'); await save({ ...get(l.id), name: i.value.trim() }); close(); }, 'primary')]); }, 'plain'),
       l.id && btn('Delete list', () => confirmBox('Delete list?', mine.length ? `${l.name} and its ${mine.length} title${mine.length > 1 ? 's' : ''} will be deleted.` : `${l.name} will be deleted.`, 'Delete', async () => { for (const e of mine) await remove(e.id); await remove(l.id); nav.list = 'games'; update(); }), 'plain')]);
     fill(out, () => {

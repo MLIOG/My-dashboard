@@ -1,7 +1,8 @@
 // App state: the unlocked items, saving, locking.
 import * as C from './crypto.js';
+import { forget } from './remember.js';
 
-export const state = { store: null, user: null, vault: null, key: null, items: new Map(), ready: false, screenLocked: false, damaged: 0, pending: 0, saveError: '', hosting: false };
+export const state = { store: null, user: null, vault: null, key: null, items: new Map(), ready: false, screenLocked: false, damaged: 0, pending: 0, saveError: '', hosting: false, stay: false };
 export const bus = new EventTarget();
 export const emit = name => bus.dispatchEvent(new Event(name));
 let queued = false;
@@ -88,6 +89,8 @@ export async function lock(hard) {
   await Promise.allSettled(beforeLock.map(f => f()));
   await Promise.allSettled([...chains.values()].map(p => Promise.race([p, new Promise(r => setTimeout(r, 1500))])));
   if (!state.key) return;
+  if (state.user) await Promise.race([forget(state.user.uid), new Promise(r => setTimeout(r, 1000))]); // locking always asks for the passphrase next time
+  state.stay = false;
   if (state.hosting && !hard) state.screenLocked = true; // keep answering phone questions behind the lock screen
   else {
     session++; unsubscribe?.(); unsubscribe = null;
@@ -99,7 +102,7 @@ let active = Date.now();
 for (const e of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(e, () => { active = Date.now(); }, { passive: true, capture: true });
 function idle() {
   const minutes = pref.get('autolock', 15);
-  if (minutes && state.key && !state.screenLocked && Date.now() - active > minutes * 60000) lock();
+  if (minutes && !state.stay && state.key && !state.screenLocked && Date.now() - active > minutes * 60000) lock();
 }
 setInterval(idle, 10000);
 document.addEventListener('visibilitychange', idle);
