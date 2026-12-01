@@ -1,10 +1,12 @@
-import { bus, all, get, save, remove, pref, uid } from './core.js';
+import { bus, all, get, save, remove, uid } from './core.js';
 import { el, toast, attempt, nice, PLAN, offered, markdown } from './util.js';
 import { btn, hint, head, dialog, fill } from './ui.js';
 import { nav, openNote } from './nav.js';
 import { addTask, editTask } from './tasks.js';
 import { addNote } from './notes.js';
-import { ask, stop, retry, live, ai, onPC, pcSeen } from './ai.js';
+import { ask, stop, retry, live, conn, online, sharing, setSharing, statusLine, waitLine, moved } from './ai.js';
+import { connectDialog } from './connect.js';
+import { PROVIDERS } from './providers.js';
 
 function linkDialog(q) {
   const search = el('input', { type: 'search', placeholder: 'Search notes and tasks', ariaLabel: 'Search' }), list = el('div', { className: 'picklist' });
@@ -23,7 +25,8 @@ function answer(q) {
   if (clean) markdown(body, clean);
   if (live.has(q.id) || q.status === 'answering') { if (!clean) body.append(hint('Thinking. The first answer can take a few minutes while the AI loads.')); acts.append(btn('Stop', () => stop(q.id), 'plain')); }
   else if (q.status === 'pending') {
-    body.append(hint(onPC ? (ai.ready ? 'Waiting for its turn.' : ai.error || 'Waiting for the AI.') : pcSeen() ? 'Sent to your PC.' : 'Waiting. Open and unlock the dashboard on your PC to get the answer.'));
+    body.append(hint(waitLine(q)));
+    if (moved(q)) acts.append(btn('Send to ' + PROVIDERS[conn().provider].name, () => retry(q.id), 'plain'));
     acts.append(btn('Cancel', () => stop(q.id), 'plain'));
   } else {
     if (q.status === 'error') body.append(el('p', { className: 'error', textContent: q.error || 'Something went wrong.' }));
@@ -41,26 +44,27 @@ function answer(q) {
   return el('div', { className: 'msg' }, el('p', { className: 'q', textContent: q.text }), body, acts);
 }
 export function askView(root) {
-  const chat = el('div', { className: 'chat' }), input = el('textarea', { rows: 3, placeholder: 'Ask anything, or ask for a plan', ariaLabel: 'Your question' }), about = el('div'), share = el('input', { type: 'checkbox', checked: pref.get('share', true), onchange: () => pref.set('share', share.checked) }), status = el('p', { className: 'hint' });
+  const chat = el('div', { className: 'chat' }), input = el('textarea', { rows: 3, placeholder: 'Ask anything, or ask for a plan', ariaLabel: 'Your question' }), about = el('div'), share = el('input', { type: 'checkbox', checked: sharing(), onchange: () => setSharing(share.checked) }), status = el('p', { className: 'hint' }), shareText = el('span');
   const older = el('select', { ariaLabel: 'Conversation', onchange: () => { nav.convo = older.value || uid(); update(); } });
   nav.convo ||= all('question').sort((a, b) => b.created - a.created)[0]?.convo || uid();
   if (nav.about) nav.convo = uid();
-  const send = attempt(async text => { const links = nav.about ? [nav.about] : []; await ask({ text, convo: nav.convo, links, share: share.checked || !!nav.about }); nav.about = null; input.value = ''; update(); chat.scrollTop = chat.scrollHeight; });
+  const send = attempt(async text => { const links = nav.about ? [nav.about] : []; await ask({ text, convo: nav.convo, links, share: share.checked }); nav.about = null; input.value = ''; update(); chat.scrollTop = chat.scrollHeight; });
   function update() {
     const n = nav.about && get(nav.about);
     about.replaceChildren(...(n ? [el('p', { className: 'hint' }, `About ${n.title}.txt `, btn('Remove', () => { nav.about = null; update(); }, 'plain'))] : []));
-    status.textContent = onPC ? (ai.ready ? `Answered on this PC by ${ai.model}` : ai.error || 'Checking the AI…') : pcSeen() ? 'Your PC is connected' : 'Your PC isn’t connected. Questions wait until it is.';
+    status.textContent = statusLine(); share.checked = sharing();
+    shareText.textContent = online() ? `Let ${PROVIDERS[conn().provider].name} read my dashboard` : 'Let it read my dashboard';
     const firsts = {}; for (const q of all('question').sort((a, b) => a.created - b.created)) firsts[q.convo] ??= q;
     const opts = Object.values(firsts).reverse().map(q => el('option', { value: q.convo, textContent: q.text.slice(0, 50) }));
     if (!firsts[nav.convo]) opts.unshift(el('option', { value: '', textContent: 'New conversation' }));
     if (document.activeElement !== older) { older.replaceChildren(...opts); older.value = firsts[nav.convo] ? nav.convo : ''; }
     const near = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 120, list = all('question').filter(q => q.convo === nav.convo).sort((a, b) => a.created - b.created);
-    fill(chat, () => (list.length ? list.map(answer) : [hint('Ask general questions, or questions about what you’ve written.'), el('div', { className: 'stack starts' }, ['Plan my week', 'What should I do first today?', 'What should I watch or play next?', 'How is my spending this month?'].map(q => btn(q, () => send(q))))]));
+    fill(chat, () => (list.length ? list.map(answer) : !conn() ? [el('div', { className: 'stack starts' }, el('h2', { textContent: 'Connect your AI' }), hint('Use one on your own computer for free, or an online service with your own key.'), btn('Connect an AI', () => connectDialog(), 'primary'))] : [hint('Ask general questions, or questions about what you’ve written.'), el('div', { className: 'stack starts' }, ['Plan my week', 'What should I do first today?', 'What should I watch or play next?', 'How is my spending this month?'].map(q => btn(q, () => send(q))))]));
     if (near) chat.scrollTop = chat.scrollHeight;
   }
   input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && innerWidth > 800) { e.preventDefault(); if (input.value.trim()) send(input.value.trim()); } };
   root.append(head('Ask', older, btn('New', () => { nav.convo = uid(); update(); input.focus(); })), chat, about,
-    el('form', { className: 'askform', onsubmit: e => { e.preventDefault(); if (input.value.trim()) send(input.value.trim()); } }, input, el('div', { className: 'row between' }, el('label', { className: 'check' }, share, el('span', { textContent: 'Let it read my dashboard' })), el('button', { className: 'primary', textContent: 'Ask' })), status));
+    el('form', { className: 'askform', onsubmit: e => { e.preventDefault(); if (input.value.trim()) send(input.value.trim()); } }, input, el('div', { className: 'row between' }, el('label', { className: 'check' }, share, shareText), el('button', { className: 'primary', textContent: 'Ask' })), status));
   update(); chat.scrollTop = chat.scrollHeight;
   bus.addEventListener('sync', update); bus.addEventListener('openconvo', update);
   update.leave = () => { bus.removeEventListener('sync', update); bus.removeEventListener('openconvo', update); };

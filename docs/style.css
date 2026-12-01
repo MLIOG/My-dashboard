@@ -150,3 +150,7 @@ input.switch{appearance:none;width:46px;height:27px;border-radius:99px;backgroun
 .cover{width:84px;flex:none;border-radius:6px;display:block;align-self:flex-start;max-height:130px;object-fit:contain;background:var(--sunk)}.cover.blank{height:112px;display:grid;place-items:center;color:var(--soft)}
 .entrytop{display:flex;gap:13px;align-items:flex-start}.entrytop .enote{-webkit-line-clamp:4}.src{font-size:13px;color:var(--soft)}
 .found{display:flex;flex-direction:column;gap:6px;max-height:54vh;overflow:auto}.hit{display:flex;flex:none;gap:14px;align-items:flex-start;text-align:left;padding:9px;border-color:transparent;overflow-wrap:anywhere}.hit:hover{background:var(--wash);border-color:transparent}.hit .cover{width:64px}.hit .blank{height:90px}.hit b{display:block}.hit .cover{max-height:96px}.hit .enote{-webkit-line-clamp:2}
+
+/* Connecting an AI */
+.addgrid.two{grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:9px}.steps a{color:var(--accent)}.cmd{display:flex;gap:8px;align-items:center;background:var(--sunk);border-radius:8px;padding:6px 6px 6px 12px;margin:5px 0}.cmd code{font:13px/1.5 var(--mono);flex:1;min-width:0;overflow-wrap:anywhere}.cmd button{flex:none}
+dialog .row.nowrap>button{flex:none;white-space:nowrap}

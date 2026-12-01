@@ -1,11 +1,11 @@
 // The day page: a line about the day, its schedule and tasks, and how the hours add up.
-import { all, settings, setSetting, pref, uid } from './core.js';
+import { all, settings, setSetting, uid } from './core.js';
 import { el, toast, at, today, shift, nice, sortTasks, tagsOf, isoWeek, span, parseTask } from './util.js';
 import { btn, iconBtn, hint, fill, textDoc, svg, dialog, field } from './ui.js';
 import { nav, go, openDay, openNote, openConvo, pickDay } from './nav.js';
 import { taskRow, taskAdder, addTask } from './tasks.js';
 import { addNote } from './notes.js';
-import { ask } from './ai.js';
+import { ask, sharing } from './ai.js';
 
 const hrs = n => `${Math.round(n * 10) / 10}`;
 export function ring(date) {
@@ -32,7 +32,7 @@ export function home(root) {
   const date = nav.date, isToday = date === today(), doc = textDoc('day', date, isToday ? 'A line about today' : 'A line about this day', 'Day note');
   const adder = taskAdder(() => date, 'Write something', [
     btn('Note', async () => { const v = adder.input.value.trim(); if (!v) return adder.input.focus(); adder.input.value = ''; const n = await addNote(v.slice(0, 60), v.length > 60 ? v : ''); toast('Saved as ' + n.title + '.txt', 'Open', () => openNote(n.id)); }),
-    btn('Ask AI', async () => { const v = adder.input.value.trim(); if (!v) return adder.input.focus(); adder.input.value = ''; nav.convo = uid(); await ask({ text: v, convo: nav.convo, share: pref.get('share', true) }); go('ask'); })]);
+    btn('Ask AI', async () => { const v = adder.input.value.trim(); if (!v) return adder.input.focus(); const convo = uid(); await ask({ text: v, convo, share: sharing() }); adder.input.value = ''; nav.convo = convo; go('ask'); })]);
   adder.classList.add('capture'); adder.querySelector('.primary').textContent = 'Task';
   const list = el('div', { className: 'daytasks' }), rings = el('div'), recent = el('div', { className: 'recent' });
   root.append(

@@ -4,7 +4,9 @@ import { el, toast, attempt, today, planText, parsePlan, fileName, zip, download
 import { btn, hint, icon, dialog, fill, choose } from './ui.js';
 import { go } from './nav.js';
 import { menu, saveMenu, defaultMenu, addDialog } from './sidebar.js';
-import { ai, onPC, pcSeen, setHosting } from './ai.js';
+import { ai, conn, online, canHost, pcSeen, setHosting, statusLine, disconnect } from './ai.js';
+import { connectDialog } from './connect.js';
+import { PROVIDERS } from './providers.js';
 import { newPass, readPass, signOut } from './gates.js';
 import { addTask } from './tasks.js';
 import { addNote, freeTitle } from './notes.js';
@@ -95,8 +97,12 @@ export function settingsView(root) {
 
   const aiBox = el('div', { className: 'stack tight' });
   live(() => fill(aiBox, () => {
-    const ok = onPC ? ai.ready : pcSeen(), line = onPC ? (ai.ready ? `${ai.model} is running on this PC` : ai.error || 'Checking the AI…') : ok ? 'Your PC is connected and answering' : 'Your PC isn’t connected';
-    return [el('p', { className: 'status' }, el('span', { className: 'pulse' + (ok ? '' : ' off') }), line), onPC ? row('Answer my phone', 'While this page is open. The lock screen hides your data but keeps it unlocked in memory.', el('input', { type: 'checkbox', className: 'switch', role: 'switch', checked: pref.get('answerPhone', true), ariaLabel: 'Answer my phone', onchange: e => setHosting(e.target.checked) })) : hint('Open and unlock the dashboard on your PC to get answers here.')];
+    const c = conn(), ok = !!c && (online() || canHost() ? ai.ready : pcSeen());
+    return [el('p', { className: 'status' }, el('span', { className: 'pulse' + (ok ? '' : ' off') }), statusLine()),
+      c && canHost() && row('Answer my phone', 'While this page is open. The lock screen hides your data but keeps it unlocked in memory.', el('input', { type: 'checkbox', className: 'switch', role: 'switch', checked: pref.get('answerPhone', true), ariaLabel: 'Answer my phone', onchange: e => setHosting(e.target.checked) })),
+      c && online() && hint(`Questions go to ${PROVIDERS[c.provider].name} and use your account there.`),
+      action('ask', c ? 'Change AI' : 'Connect an AI', 'On your own computer, or online with your own key', () => connectDialog()),
+      c && action('close', 'Disconnect', 'Removes the saved key. Your answers stay', async () => { await disconnect(); toast('AI disconnected'); })];
   }))();
 
   root.append(hero, el('div', { className: 'scards' },
@@ -108,7 +114,7 @@ export function settingsView(root) {
       action('lock', 'Change passphrase', 'You need the current one', () => passBox('Change passphrase', el('div', { className: 'stack' }, newPass('cp')), async raw => { const v = await C.withNewPassphrase(state.vault, raw, readPass('cp')); await state.store.updateVault(v); state.vault = v; toast('Passphrase changed'); })),
       action('note', 'New recovery code', 'The old code stops working', () => passBox('New recovery code', hint('The old code stops working.'), async raw => { const r = await C.withNewRecovery(state.vault, raw); await state.store.updateVault(r.vault); state.vault = r.vault; dialog('Your new recovery code', el('div', { className: 'stack' }, el('p', { className: 'code', textContent: r.recovery }), hint('Save it now. It won’t be shown again.')), close => [btn('I’ve saved it', close, 'primary')]); }))),
     card('gear', 'Sign-in', 'How you get into your account.', methods),
-    card('ask', 'AI', 'Runs on your own PC, with no usage limits.', aiBox),
+    card('ask', 'Your AI', 'Connect the one you want. Only your account uses it.', aiBox),
     card('folder', 'Your data', 'Take it with you or bring it in.', action('note', 'Download as text files', 'Readable by anyone who has the file', exportFiles), action('lock', 'Download encrypted backup', 'Opens only with your passphrase or recovery code', backup), action('plus', 'Import or restore', 'Text files, PLAN.txt or a backup', () => file.click()), file, state.damaged ? el('p', { className: 'error', textContent: `${state.damaged} saved item(s) could not be read and were left untouched.` }) : null),
     el('section', { className: 'scard dangerzone' }, el('div', { className: 'srow' }, el('div', { className: 'grow' }, el('b', { textContent: 'Delete everything' }), el('small', { textContent: 'Permanently erases all your data on every device.' })), btn('Delete everything', () => { const i = el('input', { type: 'text', ariaLabel: 'Type DELETE', placeholder: 'Type DELETE' }); dialog('Delete everything', el('div', { className: 'stack' }, el('p', { textContent: 'This permanently deletes everything in the dashboard on all your devices.' }), i), close => [btn('Cancel', close), btn('Delete everything', async () => { if (i.value !== 'DELETE') throw new Error('Type DELETE in capitals.'); await state.store.clear(); state.items.clear(); close(); toast('Everything was deleted'); go('home'); }, 'danger')]); }, 'danger')))));
   const update = () => refreshers.forEach(f => f());
