@@ -43,7 +43,7 @@ export function buildMessages(q) {
   const when = x => {
     const n = Math.round((at(x.due) - at(t)) / 864e5);
     const away = n === 0 ? 'today' : n === 1 ? 'tomorrow' : n < 0 ? `overdue by ${-n} day${n === -1 ? '' : 's'}` : `in ${n} days`;
-    return `due ${day(x.due)}${x.time ? ' at ' + x.time + (x.end ? '-' + x.end : '') : ''}, ${away}${n >= 0 && x.due <= sunday ? ', this week' : ''}`;
+    return `due ${day(x.due)}${x.time ? ' at ' + x.time + (x.end ? '-' + x.end : '') : x.end ? ' by ' + x.end : ''}, ${away}${n >= 0 && x.due <= sunday ? ', this week' : ''}`;
   };
   const parts = [SYSTEM, `${days}. This week ends on Sunday ${sunday}. Copy dates exactly as given here; do not work out your own.`];
   if (q.share) {

@@ -42,8 +42,10 @@ export function parseTask(raw) {
   let tail = ''; // tags at the end don't hide the date
   while ((m = title.match(/^(.+?)(\s+#\p{L}[\p{L}\p{N}_-]*)$/u))) { title = m[1]; tail = m[2] + tail; }
   const takeTime = () => {
+    const y = title.match(/^(.+?)\s+(?:by|until)\s+(\d{1,2}:\d{2})$/i);
+    if (y && !time && !end && validTime(y[2])) { title = y[1]; end = clock(y[2]); return; }
     const x = title.match(/^(.+?)\s+(?:at\s+)?(\d{1,2}:\d{2})(?:\s*[-–]\s*(\d{1,2}:\d{2}))?$/i);
-    if (!x || time || !validTime(x[2]) || (x[3] && !validTime(x[3]))) return;
+    if (!x || time || end || !validTime(x[2]) || (x[3] && !validTime(x[3]))) return;
     title = x[1]; time = clock(x[2]); end = x[3] && clock(x[3]) > time ? clock(x[3]) : null;
   };
   takeTime();
@@ -64,6 +66,8 @@ export function parseTask(raw) {
 }
 export const mins = t => +t.slice(0, 2) * 60 + +t.slice(3);
 export const hhmm = n => p2(Math.floor(n / 60)) + ':' + p2(n % 60);
+// An end time on its own is a deadline.
+export const timeText = t => (t.time ? t.time + (t.end ? ' – ' + t.end : '') : t.end ? 'by ' + t.end : '');
 export const span = t => (t.time ? Math.max(15, (t.end ? mins(t.end) : Math.min(1440, mins(t.time) + 60)) - mins(t.time)) : 0);
 export const tagsOf = s => [...new Set([...(s || '').matchAll(/(?:^|\s)#(\p{L}[\p{L}\p{N}_-]*)/gu)].map(m => m[1].toLowerCase()))];
 export function isoWeek(s) { const d = at(s); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7)); const y = d.getFullYear(), one = new Date(y, 0, 4, 12); return 1 + Math.round(((d - one) / 864e5 - 3 + ((one.getDay() + 6) % 7)) / 7); }
@@ -84,16 +88,16 @@ export function nextRepeat(task) {
 }
 
 /* ----- PLAN.txt ----- */
-export const sortTasks = list => [...list].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || '99').localeCompare(b.time || '99') || a.created - b.created);
+export const sortTasks = list => [...list].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || a.end || '99').localeCompare(b.time || b.end || '99') || a.created - b.created);
 export const planText = tasks => [...sortTasks(tasks.filter(t => !t.done)), ...sortTasks(tasks.filter(t => t.done))]
-  .map(t => `[${t.done ? 'x' : ' '}] ${t.title}${t.due ? ` @${t.due}${t.time ? ' ' + t.time + (t.end ? '-' + t.end : '') : ''}` : ''}${t.prio ? ' !' + t.prio : ''}${t.repeat ? ' *' + t.repeat : ''}`).join('\n');
+  .map(t => `[${t.done ? 'x' : ' '}] ${t.title}${t.due ? ` @${t.due}${t.time || t.end ? ' ' + (t.time || '') + (t.end ? '-' + t.end : '') : ''}` : ''}${t.prio ? ' !' + t.prio : ''}${t.repeat ? ' *' + t.repeat : ''}`).join('\n');
 export function parsePlan(text) {
   return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
     const m = line.match(/^(?:[-*]\s*)?(?:\[( |x|X)?\]\s*)?(.*)$/);
     let rest = m[2], repeat = null, due = null, time = null, end = null, prio = null, x;
     if ((x = rest.match(/\s\*(daily|weekly|monthly)$/i))) { repeat = x[1].toLowerCase(); rest = rest.slice(0, x.index); }
     if ((x = rest.match(/\s!(must|should|could|wont)$/i))) { prio = x[1].toLowerCase(); rest = rest.slice(0, x.index); }
-    if ((x = rest.match(/\s@(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2})(?:-(\d{1,2}:\d{2}))?)?$/)) && validDate(x[1]) && (!x[2] || validTime(x[2])) && (!x[3] || validTime(x[3]))) { due = x[1]; time = x[2] ? clock(x[2]) : null; end = x[3] && clock(x[3]) > time ? clock(x[3]) : null; rest = rest.slice(0, x.index); }
+    if ((x = rest.match(/\s@(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2})?(?:-(\d{1,2}:\d{2}))?)?$/)) && validDate(x[1]) && (!x[2] || validTime(x[2])) && (!x[3] || validTime(x[3]))) { due = x[1]; time = x[2] ? clock(x[2]) : null; end = x[3] && (!time || clock(x[3]) > time) ? clock(x[3]) : null; rest = rest.slice(0, x.index); }
     return { title: rest.trim().slice(0, 500), due, time, end, prio, repeat, done: /x/i.test(m[1] || '') };
   }).filter(t => t.title);
 }

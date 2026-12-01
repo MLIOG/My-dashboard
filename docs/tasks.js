@@ -1,11 +1,11 @@
 // Tasks: rows, editing, the plan list and PLAN.txt, and the tag page.
 import { all, get, save, remove } from './core.js';
-import { el, toast, attempt, at, shift, today, nice, parseTask, nextRepeat, sortTasks, planText, parsePlan, tagsOf, PRIOS } from './util.js';
+import { el, toast, attempt, at, shift, today, nice, parseTask, nextRepeat, sortTasks, planText, parsePlan, tagsOf, timeText, PRIOS } from './util.js';
 import { btn, hint, head, dialog, confirmBox, fill, choose, field } from './ui.js';
 import { nav, openConvo, openNote, openTag } from './nav.js';
 
 export const STAGES = { backlog: 'Backlog', ready: 'Ready', doing: 'In progress' };
-export const addTask = t => save({ type: 'task', title: t.title, due: t.due || (t.time ? today() : null), time: t.time || null, end: t.end || null, repeat: t.repeat || null, prio: t.prio || null, effort: t.effort || null, stage: t.stage || 'backlog', subs: t.subs || [], done: !!t.done });
+export const addTask = t => save({ type: 'task', title: t.title, due: t.due || (t.time || t.end ? today() : null), time: t.time || null, end: t.end || null, repeat: t.repeat || null, prio: t.prio || null, effort: t.effort || null, stage: t.stage || 'backlog', subs: t.subs || [], done: !!t.done });
 export async function setDone(t, done) {
   const patch = { done, doneAt: done ? Date.now() : null, nextId: null };
   if (done && t.repeat) {
@@ -39,9 +39,9 @@ export function editTask(t) {
     linked.length > 0 && el('div', {}, el('h3', { textContent: 'Linked questions' }), linked.map(q => btn(q.text.slice(0, 80), () => { document.querySelector('dialog')?.close(); openConvo(q.convo); }, 'plain left'))));
   const d = dialog(isNew ? 'New task' : 'Edit task', body, close => [!isNew && btn('Delete', async () => { await deleteTask(t); close(); }, 'danger'), btn('Cancel', close), btn(isNew ? 'Add' : 'Save', async () => {
     if (!title.value.trim()) throw new Error('Give the task a name.');
-    if (end.value && (!time.value || end.value <= time.value)) throw new Error('The end time must be after the start time.');
+    if (end.value && time.value && end.value <= time.value) throw new Error('The end time must be after the start time.');
     subBox.pending();
-    const v = { title: title.value.trim().slice(0, 500), due: due.value || (time.value ? today() : null), time: time.value || null, end: end.value || null, repeat: repeat.value || null, prio: prio.value || null, stage: stage.value, effort: +effort.value || null, subs };
+    const v = { title: title.value.trim().slice(0, 500), due: due.value || (time.value || end.value ? today() : null), time: time.value || null, end: end.value || null, repeat: repeat.value || null, prio: prio.value || null, stage: stage.value, effort: +effort.value || null, subs };
     if (isNew) await addTask(v);
     else { if (!get(t.id)) throw new Error('This task was deleted on another device.'); await save({ ...get(t.id), ...v, day: v.due === t.due ? t.day || null : null }); }
     close();
@@ -54,11 +54,11 @@ export function titleNodes(s) {
 }
 export function taskRow(t, opts = {}) {
   const late = !t.done && t.due && t.due < today(), subs = t.subs || [];
-  const meta = [!opts.noDate && t.due && nice(t.due), !opts.timeFirst && t.time && t.time + (t.end ? ' to ' + t.end : ''), t.repeat && 'repeats ' + t.repeat, subs.length && `${subs.filter(s => s.done).length}/${subs.length} steps`].filter(Boolean).join(', ');
+  const meta = [!opts.noDate && t.due && nice(t.due), !opts.timeFirst && timeText(t), t.repeat && 'repeats ' + t.repeat, subs.length && `${subs.filter(s => s.done).length}/${subs.length} steps`].filter(Boolean).join(', ');
   return el('div', { className: 'task' + (t.done ? ' done' : '') + (late ? ' late' : '') },
     el('input', { type: 'checkbox', checked: t.done, ariaLabel: 'Done: ' + t.title, onchange: attempt(e => setDone(get(t.id), e.target.checked)) }),
     el('div', { className: 'grow' }, el('button', { type: 'button', className: 'plain left taskname', onclick: () => editTask(get(t.id) || t) },
-      el('span', { className: 'tt' }, opts.timeFirst && t.time && el('span', { className: 'time', textContent: t.time + (t.end ? ' – ' + t.end : '') + ' ' }), titleNodes(t.title)), meta && el('small', { textContent: meta })),
+      el('span', { className: 'tt' }, opts.timeFirst && timeText(t) && el('span', { className: 'time', textContent: timeText(t) + ' ' }), titleNodes(t.title)), meta && el('small', { textContent: meta })),
     opts.subs && subs.length > 0 && el('div', { className: 'sublist' }, subs.map((s, i) => el('label', { className: 'check' + (s.done ? ' off' : '') }, el('input', { type: 'checkbox', checked: s.done, onchange: attempt(e => { const now = get(t.id); if (now) return save({ ...now, subs: now.subs.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)) }); }) }), el('span', { textContent: s.t }))))),
     t.prio && el('span', { className: 'prio ' + t.prio, textContent: PRIOS[t.prio] }));
 }
@@ -66,7 +66,7 @@ export function taskAdder(defaultDue, placeholder = 'Add a task, like: call the 
   const input = el('input', { type: 'text', placeholder, ariaLabel: 'New task', autocomplete: 'off', maxLength: 500 });
   const read = () => {
     const t = parseTask(input.value);
-    if (defaultDue && (!t.due || (t.time && t.due === today() && !/\b(today|tonight)\b/i.test(input.value) && !input.value.includes(today())))) t.due = defaultDue();
+    if (defaultDue && (!t.due || ((t.time || t.end) && t.due === today() && !/\b(today|tonight)\b/i.test(input.value) && !input.value.includes(today())))) t.due = defaultDue();
     return t;
   };
   const f = el('form', { className: 'adder', onsubmit: attempt(async e => { e.preventDefault(); if (!input.value.trim()) return; const t = read(); input.value = ''; await addTask(t); }) }, input, el('button', { className: 'primary', textContent: 'Add' }), extra);

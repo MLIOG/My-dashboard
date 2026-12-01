@@ -1,5 +1,5 @@
 import { all, settings } from './core.js';
-import { el, iso, at, today, nice, sortTasks, isoWeek } from './util.js';
+import { el, iso, at, today, nice, sortTasks, timeText, isoWeek } from './util.js';
 import { iconBtn, btn, fill, hint, head } from './ui.js';
 import { nav, pickDay } from './nav.js';
 import { taskRow, taskAdder } from './tasks.js';
@@ -19,7 +19,7 @@ export function month(getPicked, onPick, small) {
       if (i === 35 && d.getMonth() !== cursor.getMonth()) break;
       if (i % 7 === 0) { const mon = new Date(d); mon.setDate(d.getDate() + ((1 - d.getDay() + 7) % 7)); cells.push(el('div', { className: 'cw', textContent: isoWeek(iso(mon)) })); }
       cells.push(el('button', { type: 'button', className: 'day' + (d.getMonth() !== cursor.getMonth() ? ' out' : '') + (s === today() ? ' now' : ''), onclick: () => { onPick(s); update(); }, ariaLabel: `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}, ${list.length} task${list.length === 1 ? '' : 's'}`, ariaPressed: String(s === getPicked()) },
-        el('span', { className: 'num', textContent: d.getDate() }), el('span', { className: 'dot' + (list.length ? ' on' : notes.has(s) ? ' text' : '') }), !small && list.slice(0, 2).map(t => el('span', { className: 'chip', textContent: (t.time ? t.time + ' ' : '') + t.title })), !small && list.length > 2 && el('span', { className: 'chip more', textContent: `${list.length - 2} more` })));
+        el('span', { className: 'num', textContent: d.getDate() }), el('span', { className: 'dot' + (list.length ? ' on' : notes.has(s) ? ' text' : '') }), !small && list.slice(0, 2).map(t => el('span', { className: 'chip', textContent: (t.time || timeText(t)) + ' ' + t.title })), !small && list.length > 2 && el('span', { className: 'chip more', textContent: `${list.length - 2} more` })));
     }
     grid.replaceChildren(...cells);
   }

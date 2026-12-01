@@ -44,7 +44,7 @@ export function home(root) {
     fill(list, () => {
       const day = sortTasks(all('task').filter(t => t.due === date)), late = isToday ? sortTasks(all('task').filter(t => !t.done && t.due && t.due < date)) : [];
       const sect = (name, l, o) => l.length > 0 && el('div', { className: 'dsect' }, el('h3', { textContent: name }), l.map(t => taskRow(t, { noDate: true, subs: true, ...o })));
-      const timed = day.filter(t => t.time), rest = day.filter(t => !t.time), tags = [...new Set(rest.map(t => tagsOf(t.title)[0]).filter(Boolean))].sort();
+      const timed = day.filter(t => t.time || t.end), rest = day.filter(t => !t.time && !t.end), tags = [...new Set(rest.map(t => tagsOf(t.title)[0]).filter(Boolean))].sort();
       const upcoming = isToday ? sortTasks(all('task').filter(t => !t.done && t.due > date && t.due <= shift(date, 7))).slice(0, 4) : [];
       return [sect('Overdue', late, { noDate: false }), sect('Schedule', timed, { timeFirst: true }), tags.map(g => sect(g[0].toUpperCase() + g.slice(1), rest.filter(t => tagsOf(t.title)[0] === g))), sect('Tasks', rest.filter(t => !tagsOf(t.title).length)), !day.length && !late.length && hint(isToday ? 'Nothing planned today. Add a task above, or click an hour in the timeline.' : 'Nothing planned for this day.'), sect('Coming up', upcoming, { noDate: false, subs: false })];
     });
