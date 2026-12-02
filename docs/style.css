@@ -94,7 +94,7 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--page);co
 
 @media (max-width:1180px){
   #app,#app.nopanel{grid-template:auto minmax(0,1fr)/232px minmax(0,1fr);grid-template-areas:"side top" "side main"}
-  #top{grid-area:top;display:flex;align-items:center;gap:4px;padding:6px 10px;padding-top:calc(6px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line)}#top b{flex:1}#app.nopanel .paneltoggle{display:none}
+  #top{grid-area:top;display:flex;align-items:center;gap:4px;padding:6px 10px;padding-top:calc(6px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line)}#top b{flex:1}
   #panel,#app.nopanel #panel{position:fixed;top:0;right:0;bottom:0;width:min(330px,88vw);z-index:20;visibility:hidden;transform:translateX(100%);transition:transform .18s,visibility .18s;padding-top:calc(16px + env(safe-area-inset-top,0px))}#app.panelopen #panel{transform:none;visibility:visible}
   .sideopen #scrim,.panelopen #scrim{display:block;position:fixed;inset:0;background:rgb(0 0 0/.4);z-index:15}
 }
@@ -199,3 +199,9 @@ progress{width:100%;height:10px;accent-color:var(--mark)}
 .v-privacy{max-width:760px}.lead{font-size:17px;line-height:1.6}.psect{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:16px}.psect p{line-height:1.6}.plist{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.6}
 /* Phones: the page shows its own title and search is in the menu, so the top bar stays empty (the timeline button stays on pages that have it) */
 @media (max-width:800px){#topname,#top .iconbtn[aria-label=Search]{visibility:hidden}}
+
+/* The timeline button sits in the page, only where the timeline isn't already showing */
+.timelinebtn{display:none}
+@media (max-width:1180px){.timelinebtn{display:inline-grid}}
+/* Phones: the empty top bar is just a sliver below the status bar */
+@media (max-width:800px){#top{padding:env(safe-area-inset-top,0px) 0 0;min-height:4px;border-bottom:0;gap:0}#top>*{display:none!important}}

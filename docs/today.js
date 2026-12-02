@@ -1,8 +1,8 @@
 // The day page: a line about the day, its schedule and tasks, and how the hours add up.
 import { all, settings, setSetting, uid } from './core.js';
 import { el, toast, at, today, shift, nice, sortTasks, tagsOf, isoWeek, span, parseTask } from './util.js';
-import { btn, iconBtn, hint, fill, textDoc, svg, dialog, field } from './ui.js';
-import { nav, go, openDay, openNote, openConvo, pickDay } from './nav.js';
+import { btn, iconBtn, hint, fill, textDoc, svg, dialog, field, timelineBtn } from './ui.js';
+import { nav, go, openDay, openNote, openConvo, pickDay, openTimeline } from './nav.js';
 import { taskRow, taskAdder, addTask } from './tasks.js';
 import { addNote } from './notes.js';
 import { ask, sharing } from './ai.js';
@@ -40,7 +40,7 @@ export function home(root) {
   const list = el('div', { className: 'daytasks' }), rings = el('div'), sky = el('div'), recent = el('div', { className: 'recent' }), music = spotify() && isToday ? player(true) : null;
   root.append(
     el('div', { className: 'daybar' }, el('div', {}, el('b', { textContent: (isToday ? 'Today, ' : '') + at(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) }), btn(`Week ${isoWeek(date)}`, () => go('week'), 'plain weeklink')),
-      el('div', { className: 'row tight' }, !isToday && btn('Today', () => pickDay(today())), iconBtn('left', 'Previous day', () => pickDay(shift(date, -1))), iconBtn('right', 'Next day', () => pickDay(shift(date, 1))))),
+      el('div', { className: 'row tight' }, !isToday && btn('Today', () => pickDay(today())), timelineBtn(openTimeline), iconBtn('left', 'Previous day', () => pickDay(shift(date, -1))), iconBtn('right', 'Next day', () => pickDay(shift(date, 1))))),
     el('h1', { textContent: isToday ? 'Today’s plan' : `Plan for ${at(date).toLocaleDateString(undefined, { weekday: 'long' })}` }), el('div', { className: 'quote' }, doc.node), sky, adder, list, rings, music ? music.node : '', recent);
   function update() {
     doc.update(); sky.replaceChildren(...[strip(date)].filter(Boolean)); sky.hidden = !sky.firstChild;

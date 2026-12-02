@@ -11,4 +11,5 @@ export function openNote(id) { nav.note = id; nav.folder = null; if (here() === 
 export function openFolder(f) { nav.folder = f; nav.note = null; go('notes'); }
 export function openConvo(id) { nav.convo = id; if (here() === 'ask') emit('openconvo'); else go('ask'); }
 export function openTag(t) { nav.tag = t; go('tag'); }
+export const openTimeline = () => emit('timeline');
 export function openList(k) { if (k === 'games') return go('games'); nav.list = k; go('lists'); }

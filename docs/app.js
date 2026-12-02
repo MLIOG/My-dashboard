@@ -40,7 +40,8 @@ const drawer = which => { $('app').classList.toggle('sideopen', which === 'side'
 
 const toggleSide = () => drawer($('app').classList.contains('sideopen') ? '' : 'side');
 function sidebar() { drawSidebar($('side'), shown, () => drawer()); drawBar($('bar'), shown, toggleSide, () => drawer()); showSync(); }
-$('top').append(el('b', { id: 'topname' }), iconBtn('search', 'Search', palette), iconBtn('panel', 'Timeline', () => drawer('panel'), 'plain paneltoggle'));
+$('top').append(el('b', { id: 'topname' }), iconBtn('search', 'Search', palette));
+bus.addEventListener('timeline', () => drawer('panel'));
 $('scrim').onclick = () => drawer();
 addEventListener('keydown', e => { if (e.key === 'Escape') drawer(); });
 
@@ -61,7 +62,11 @@ function theme() {
   const s = state.key ? settings() : { theme: pref.get('theme', 'system'), accent: pref.get('accent', 'ember') }, r = document.documentElement;
   pref.set('theme', s.theme); pref.set('accent', s.accent); r.dataset.accent = s.accent;
   if (s.theme === 'system') r.removeAttribute('data-theme'); else r.dataset.theme = s.theme;
+  // The phone's status bar takes the page's own background, light or dark
+  const bg = getComputedStyle(document.body).backgroundColor;
+  for (const m of document.querySelectorAll('meta[name=theme-color]')) { m.content = bg; m.removeAttribute('media'); }
 }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
 bus.addEventListener('change', () => { if (state.key && state.ready && !state.screenLocked && shown) { theme(); update?.(); side?.(); sidebar(); } });
 function showSync() {
   const s = $('sync'); if (!s) return;

@@ -1,7 +1,7 @@
 import { all, settings } from './core.js';
 import { el, at, today, shift, sortTasks, tagsOf, isoWeek, weekStartOf } from './util.js';
-import { btn, iconBtn, hint, fill, textDoc } from './ui.js';
-import { nav, pickDay, go, openDay, openTag } from './nav.js';
+import { btn, iconBtn, hint, fill, textDoc, timelineBtn } from './ui.js';
+import { nav, pickDay, go, openDay, openTag, openTimeline } from './nav.js';
 import { taskRow, taskAdder } from './tasks.js';
 import { load as loadWeather, rainChip, dayWeather } from './weather.js';
 import { onDay, eventRow } from './gcal.js';
@@ -11,7 +11,7 @@ export function week(root) {
   const list = el('div', { className: 'weekdays' }), tags = el('div', { className: 'tagcards' }), bar = el('p', { className: 'hint' });
   const open = new Set(days.filter(d => d === today() || (!days.includes(today()) && d === days[0]))), drafts = {};
   const move = n => { pickDay(shift(start, n)); go('week'); };
-  root.append(el('div', { className: 'head' }, el('div', {}, el('h1', { textContent: `Week ${isoWeek(days.find(d => at(d).getDay() === 1))}` }), bar), el('div', { className: 'row tight' }, btn('This week', () => { pickDay(today()); go('week'); }), iconBtn('left', 'Previous week', () => move(-7)), iconBtn('right', 'Next week', () => move(7)))),
+  root.append(el('div', { className: 'head' }, el('div', {}, el('h1', { textContent: `Week ${isoWeek(days.find(d => at(d).getDay() === 1))}` }), bar), el('div', { className: 'row tight' }, btn('This week', () => { pickDay(today()); go('week'); }), timelineBtn(openTimeline), iconBtn('left', 'Previous week', () => move(-7)), iconBtn('right', 'Next week', () => move(7)))),
     el('div', { className: 'weekgrid' }, el('section', { className: 'panelcard' }, el('h2', { textContent: 'To do' }), list), el('section', { className: 'panelcard' }, el('h2', { textContent: 'Notes' }), doc.node)), tags);
   function update() {
     doc.update();

@@ -1,8 +1,8 @@
 // Tasks: rows, editing, the plan list and PLAN.txt, and the tag page.
 import { all, get, save, remove } from './core.js';
 import { el, toast, attempt, at, shift, today, nice, parseTask, nextRepeat, sortTasks, planText, parsePlan, tagsOf, timeText, PRIOS } from './util.js';
-import { btn, hint, head, dialog, confirmBox, fill, choose, field } from './ui.js';
-import { nav, openConvo, openNote, openTag } from './nav.js';
+import { btn, hint, head, dialog, confirmBox, fill, choose, field, timelineBtn } from './ui.js';
+import { nav, openConvo, openNote, openTag, openTimeline } from './nav.js';
 
 export const STAGES = { backlog: 'Backlog', ready: 'Ready', doing: 'In progress' };
 export const addTask = t => save({ type: 'task', title: t.title, due: t.due || (t.time || t.end ? today() : null), time: t.time || null, end: t.end || null, repeat: t.repeat || null, prio: t.prio || null, effort: t.effort || null, stage: t.stage || 'backlog', subs: t.subs || [], done: !!t.done });
@@ -111,7 +111,7 @@ export function plan(root) {
       return out;
     });
   }
-  root.append(head('Plan', toggle), body); draw();
+  root.append(head('Plan', toggle, timelineBtn(openTimeline)), body); draw();
   return update;
 }
 
