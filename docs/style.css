@@ -197,3 +197,5 @@ progress{width:100%;height:10px;accent-color:var(--mark)}
 /* Desktop app note, privacy */
 .appnote{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--soft);background:var(--sunk);border-radius:8px;padding:7px 10px;margin:0}.appnote .ic{width:16px;height:16px;flex:none;margin-top:1px}.appnote a{color:var(--accent)}
 .v-privacy{max-width:760px}.lead{font-size:17px;line-height:1.6}.psect{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:16px}.psect p{line-height:1.6}.plist{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;line-height:1.6}
+/* Phones: the page shows its own title and search is in the menu, so the top bar stays empty (the timeline button stays on pages that have it) */
+@media (max-width:800px){#topname,#top .iconbtn[aria-label=Search]{visibility:hidden}}

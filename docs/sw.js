@@ -1,5 +1,5 @@
 // Keeps the app's own files so it opens offline. Never caches data or logins.
-const CACHE = 'dashboard-19';
+const CACHE = 'dashboard-21';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'core.js', 'crypto.js', 'util.js', 'ui.js', 'sidebar.js', 'nav.js', 'tasks.js', 'today.js', 'timeline.js', 'week.js', 'board.js', 'notes.js', 'calendar.js', 'ask.js', 'money.js', 'finance.js', 'listdata.js', 'lists.js', 'lookup.js', 'importlist.js', 'listfiles.js', 'remember.js', 'games.js', 'pc.js', 'connections.js', 'privacy.js', 'media.js', 'ics.js', 'gcal.js', 'remind.js', 'weather.js', 'bank.js', 'share.js', 'spotify.js', 'smarthome.js', 'settings.js', 'palette.js', 'gates.js', 'ai.js', 'providers.js', 'connect.js', 'config.js', 'store-local.js', 'store-firebase.js', 'manifest.webmanifest', 'icon-192.png'];
 const SDK = ['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/12.12.0/firebase-${n}.js`);
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll([...FILES, ...SDK])).then(() => self.skipWaiting())));
