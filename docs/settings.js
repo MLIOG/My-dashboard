@@ -3,6 +3,7 @@ import { state, bus, all, get, save, settings, setSetting, pref, lock } from './
 import { el, toast, attempt, today, planText, parsePlan, fileName, zip, download } from './util.js';
 import { btn, hint, icon, dialog, fill, choose } from './ui.js';
 import { go } from './nav.js';
+import { forget } from './remember.js';
 import { menu, saveMenu, defaultMenu, addDialog } from './sidebar.js';
 import { ai, conn, online, canHost, pcSeen, setHosting, statusLine, disconnect } from './ai.js';
 import { connectDialog } from './connect.js';
@@ -55,6 +56,23 @@ async function importFiles(files) {
   if (n) toast(`Imported ${n} item${n === 1 ? '' : 's'}`);
 }
 const ACCENTS = [['ember', 'Ember'], ['rose', 'Rose'], ['violet', 'Violet'], ['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green']];
+async function deleteAccount() {
+  const fb = state.store.mode === 'firebase', ways = state.user.providers || [], typed = el('input', { type: 'text', ariaLabel: 'Type DELETE', placeholder: 'Type DELETE', autocomplete: 'off' });
+  const pw = fb && ways.includes('password') ? el('input', { type: 'password', autocomplete: 'current-password', ariaLabel: 'Your password', placeholder: ways.includes('google.com') ? 'Your password, or leave empty to use Google' : 'Your password' }) : null;
+  dialog('Delete account', el('div', { className: 'stack' }, el('p', { textContent: 'This permanently erases everything:' }), el('ul', { className: 'steps' }, el('li', { textContent: 'Your notes, plan, finances, collections, games and questions' }), el('li', { textContent: 'Saved connections and their keys' }), el('li', { textContent: 'Your passphrase and recovery code setup' }), fb && el('li', { textContent: 'Your login, ' + state.user.email })),
+    hint('It can’t be undone. Download an encrypted backup first if you might want it back. Spotify and Steam keep their own settings; remove your app there too if you like.'), pw, fb && !pw && hint('You’ll confirm with Google.'), typed),
+  close => [btn('Cancel', close), btn('Delete account', async () => {
+    if (typed.value !== 'DELETE') throw new Error('Type DELETE in capitals.');
+    if (pw && !pw.value && !ways.includes('google.com')) throw new Error('Enter your password.');
+    if (fb) await state.store.confirmIdentity(pw?.value || '');
+    const uid = state.user.uid;
+    await state.store.deleteAccount();
+    await forget(uid);
+    for (const name of ['dashboard-share', 'dashboard-device', ...(fb ? [] : ['dashboard'])]) indexedDB.deleteDatabase(name);
+    try { Object.keys(localStorage).filter(k => k.startsWith('dash-')).forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); } catch { /* storage blocked */ }
+    close(); location.replace(location.pathname);
+  }, 'danger')]);
+}
 export function settingsView(root) {
   const fb = state.store.mode === 'firebase', refreshers = [], live = fn => { refreshers.push(fn); return fn; };
   const passBox = (title, extra, done) => { const cur = el('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Current passphrase', ariaLabel: 'Current passphrase' }); dialog(title, el('div', { className: 'stack' }, cur, extra), close => [btn('Cancel', close), btn(title, async () => { await done(await C.openRaw(state.vault, { passphrase: cur.value })); close(); }, 'primary')]); };
@@ -131,7 +149,7 @@ export function settingsView(root) {
     card('ask', 'Your AI', 'Connect the one you want. Only your account uses it.', aiBox),
     card('panel', 'Connections', 'Link other things you use. Add their pages with the + in the menu.', linkBox),
     card('folder', 'Your data', 'Take it with you or bring it in.', action('note', 'Download as text files', 'Readable by anyone who has the file', exportFiles), action('lock', 'Download encrypted backup', 'Opens only with your passphrase or recovery code', backup), action('plus', 'Import or restore', 'Text files, PLAN.txt or a backup', () => file.click()), file, state.damaged ? el('p', { className: 'error', textContent: `${state.damaged} saved item(s) could not be read and were left untouched.` }) : null),
-    el('section', { className: 'scard dangerzone' }, el('div', { className: 'srow' }, el('div', { className: 'grow' }, el('b', { textContent: 'Delete everything' }), el('small', { textContent: 'Permanently erases all your data on every device.' })), btn('Delete everything', () => { const i = el('input', { type: 'text', ariaLabel: 'Type DELETE', placeholder: 'Type DELETE' }); dialog('Delete everything', el('div', { className: 'stack' }, el('p', { textContent: 'This permanently deletes everything in the dashboard on all your devices.' }), i), close => [btn('Cancel', close), btn('Delete everything', async () => { if (i.value !== 'DELETE') throw new Error('Type DELETE in capitals.'); await state.store.clear(); state.items.clear(); close(); toast('Everything was deleted'); go('home'); }, 'danger')]); }, 'danger')))));
+    el('section', { className: 'scard dangerzone' }, el('div', { className: 'srow' }, el('div', { className: 'grow' }, el('b', { textContent: 'Delete account' }), el('small', { textContent: 'Permanently erases your data and your login, on every device.' })), btn('Delete account', deleteAccount, 'danger')))));
   const update = () => refreshers.forEach(f => f());
   bus.addEventListener('sync', update); update.leave = () => bus.removeEventListener('sync', update);
   return update;

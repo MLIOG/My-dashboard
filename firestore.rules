@@ -12,6 +12,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['data', 'at'])
           && request.resource.data.data is string && request.resource.data.data.size() < 5000
           && request.resource.data.at == request.time;
+        allow delete: if owner(); // only when deleting the account
       }
       match /items/{id} {
         allow read, delete: if owner();

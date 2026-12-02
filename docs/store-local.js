@@ -35,6 +35,7 @@ export function localStore() {
     },
     async put(id, box) { await run('items', 'readwrite', s => s.put(box, id)); channel.postMessage({ id, box }); },
     async del(id) { await run('items', 'readwrite', s => s.delete(id)); channel.postMessage({ id, box: null }); },
+    async deleteAccount() { await run('items', 'readwrite', s => s.clear()); await run('meta', 'readwrite', s => s.delete('vault')); },
     async clear() { await run('items', 'readwrite', s => s.clear()); }
   };
 }

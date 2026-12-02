@@ -46,6 +46,20 @@ export function firebaseStore(config) {
     linkGoogle: wrap(async () => { await A.linkWithPopup(auth.currentUser, google()); return pack(auth.currentUser); }),
     addPassword: wrap(async pw => { const u = auth.currentUser; await A.linkWithCredential(u, A.EmailAuthProvider.credential(u.email, pw)); return pack(u); }),
     stay: wrap(on => stay(on)),
+    // Firebase only deletes a login that was confirmed a moment ago.
+    confirmIdentity: wrap(async pw => {
+      const u = auth.currentUser, ways = u.providerData.map(p => p.providerId);
+      if (pw && ways.includes('password')) await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, pw));
+      else if (ways.includes('google.com')) await A.reauthenticateWithPopup(u, google());
+      else throw new Error('Enter your password.');
+    }),
+    deleteAccount: wrap(async () => {
+      const docs = (await F.getDocsFromServer(items())).docs;
+      for (let i = 0; i < docs.length; i += 400) { const b = F.writeBatch(db); docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
+      try { await F.deleteDoc(vaultRef()); } catch (e) { throw e.code === 'permission-denied' ? new Error('Your data was deleted, but the passphrase record was not. Publish the new database rules in Firebase (Firestore Database, Rules), then try again.') : e; }
+      await A.deleteUser(auth.currentUser);
+      await F.terminate(db).catch(() => {}); await F.clearIndexedDbPersistence(db).catch(() => {}); // the encrypted copy on this device
+    }),
     signOut: () => A.signOut(auth),
 
     getVault: wrap(async () => {
