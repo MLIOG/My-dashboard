@@ -138,6 +138,43 @@ async function steam(req, res) {
   } catch (e) { json(res, 502, { error: e.own ? e.message : 'Could not reach Steam. Check the internet connection.' }); }
 }
 
+/* ----- PC control: a fixed list of actions, never anything typed ----- */
+const KEY = n => `(New-Object -ComObject WScript.Shell).SendKeys([char]${n})`;
+const PC = {
+  playpause: ['powershell.exe', KEY(179)], next: ['powershell.exe', KEY(176)], prev: ['powershell.exe', KEY(177)],
+  volup: ['powershell.exe', KEY(175)], voldown: ['powershell.exe', KEY(174)], mute: ['powershell.exe', KEY(173)],
+  screenoff: ['powershell.exe', "(Add-Type -MemberDefinition '[DllImport(\"user32.dll\")] public static extern int SendMessage(int h, int m, int w, int l);' -Name W -Namespace D -PassThru)::SendMessage(0xffff, 0x0112, 0xF170, 2)"],
+  lock: ['rundll32.exe', 'user32.dll,LockWorkStation'],
+  sleep: ['powershell.exe', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)"],
+  shutdown: ['shutdown.exe', '/s /t 60 /c "Shutting down from your dashboard. Run shutdown /a to stop it."'], cancel: ['shutdown.exe', '/a']
+};
+function pcAction(req, res) {
+  return readBody(req).then(({ action }) => {
+    const a = Object.hasOwn(PC, action) && PC[action];
+    if (!a) return json(res, 400, { error: 'That action isn’t available.' });
+    if (process.platform !== 'win32') return json(res, 400, { error: 'PC control works on Windows only.' });
+    if (process.env.DASH_PC_DRYRUN) { console.log('PC ACTION', action); return json(res, 200, {}); }
+    const args = a[0] === 'powershell.exe' ? ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', a[1]] : a[0] === 'shutdown.exe' ? a[1].match(/"[^"]*"|\S+/g).map(x => x.replace(/^"|"$/g, '')) : [a[1]];
+    spawn(a[0], args, { windowsHide: true, stdio: 'ignore', detached: action === 'sleep' }).on('error', () => {}).unref();
+    json(res, 200, {});
+  });
+}
+/* ----- Calendars: the PC fetches the private calendar address ----- */
+async function calendarFeed(req, res) {
+  const { url } = await readBody(req);
+  let u; try { u = new URL(url); } catch { return json(res, 400, { error: 'That address is not valid.' }); }
+  if (u.protocol !== 'https:' || u.username || u.password) return json(res, 400, { error: 'Paste the address that starts with https://' });
+  try {
+    const ips = await dns.promises.lookup(u.hostname, { all: true });
+    if (!ips.length || ips.some(x => atHome(x.address))) return json(res, 400, { error: 'Only calendars on the internet can be added.' }); // never the home network
+    const r = await fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { Accept: 'text/calendar' } });
+    if (r.status === 404 || r.status === 403 || r.status === 401) return json(res, 502, { error: 'The calendar refused. Copy the secret address again, or reset it.' });
+    if (!r.ok) return json(res, 502, { error: 'The calendar could not be fetched right now.' });
+    const text = await r.text(); if (text.length > 1e7) return json(res, 502, { error: 'That calendar is too big.' });
+    json(res, 200, { text });
+  } catch (e) { json(res, 502, { error: ['ENOTFOUND', 'EAI_AGAIN'].includes(e.code) ? 'That address was not found.' : 'Could not reach the calendar. Check the internet connection.' }); }
+}
+
 const hosts = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
 const server = http.createServer(async (req, res) => {
   try {
@@ -146,9 +183,12 @@ const server = http.createServer(async (req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     // Spotify only allows 127.0.0.1 as a return address; send its reply on to the usual page.
     if (p === '/spotify' && req.method === 'GET') { const q = new URL(req.url, 'http://localhost').searchParams, keep = new URLSearchParams(); for (const k of ['code', 'state', 'error']) if (q.has(k)) keep.set(k, q.get(k)); res.writeHead(302, { Location: `http://localhost:${PORT}/?${keep}`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); return res.end(); }
-    if (p.startsWith('/ai/') || p === '/home' || p === '/steam') {
+    if (p.startsWith('/ai/') || p === '/home' || p === '/steam' || p === '/pc' || p === '/calendar') {
       const { origin } = req.headers, site = req.headers['sec-fetch-site'];
       if ((origin && origin !== `http://${req.headers.host}`) || (site && site !== 'same-origin')) return json(res, 403, { error: 'Forbidden' });
+      const isJson = req.method === 'POST' && /^application\/json/.test(req.headers['content-type'] || '');
+      if (p === '/pc' && isJson) return await pcAction(req, res);
+      if (p === '/calendar' && isJson) return await calendarFeed(req, res);
       if (p === '/steam' && req.method === 'POST' && /^application\/json/.test(req.headers['content-type'] || '')) return await steam(req, res);
       if (p === '/home' && req.method === 'POST' && /^application\/json/.test(req.headers['content-type'] || '')) return await smartHome(req, res);
       if (p === '/ai/status' && req.method === 'GET') { try { return json(res, 200, { model: await pickModel() }); } catch (e) { return json(res, 200, { error: e.message }); } }

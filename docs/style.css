@@ -178,3 +178,13 @@ progress{width:100%;height:10px;accent-color:var(--mark)}
 .entry .entrytop{align-items:center;width:100%}.entry .entrytop b{font:600 16px/1.3 var(--display)}.cardline{font-size:14px;color:var(--soft);margin:0}
 .detail .cover{width:120px;max-height:180px}.detail h3{margin-bottom:4px}.pre{white-space:pre-wrap}
 @media (max-width:560px){.toolbar input[type=search]{flex-basis:100%}.toolbar select{flex:1 1 0}}
+
+/* Calendar events, PC */
+.evdot{width:10px;height:10px;border-radius:3px;background:var(--quote);margin:11px 4px 0 3px;flex:none}.task.event .time{color:var(--soft)}.evchip{background:var(--busy)}.dot.ev{background:var(--quote)}
+.evblock{position:absolute;background:var(--busy);border:0;border-left:3px solid var(--quote);border-radius:4px;padding:1px 6px;text-align:left;font-size:13px;line-height:1.4;overflow:hidden;min-height:0;opacity:.85;color:var(--ink)}.evblock small{font-size:12px}
+.pcbtn{flex-direction:column;align-items:flex-start;gap:10px;min-height:92px}.pcbtn .ic{width:26px;height:26px;color:var(--accent)}
+.pcgrid .devices{grid-template-columns:repeat(auto-fill,minmax(min(140px,40%),1fr))}@media (max-width:560px){.pcbtn{min-height:76px;padding:10px 12px}.pcgrid .devices{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pcbtn b{font-size:13px}}
+/* Settings header on phones: name and email stay on one line each, buttons get their own row */
+.herotop>.grow{min-width:0}.herotop>.grow>p:not(.status){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:560px){.herotop{flex-wrap:wrap}.herotop>.row{flex:1 1 100%}.herotop>.row button{flex:1}.hero h1{font-size:24px}.hero .status{font-size:13px}}
+.barrow{display:flex;gap:8px;align-items:center;background:var(--sunk);border-radius:8px;padding:4px 4px 4px 12px}.barrow .ic{color:var(--accent)}#bar button{-webkit-touch-callout:none;user-select:none}

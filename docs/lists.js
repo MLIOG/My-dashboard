@@ -6,6 +6,7 @@ import { nav, openList } from './nav.js';
 import { allLists, withGames, statusName, PLATFORMS } from './listdata.js';
 import { lookupDialog, picture, sourceLink } from './lookup.js';
 import { importDialog, fillDialog, missing } from './importlist.js';
+import { anilist, trakt, syncDialog } from './media.js';
 
 let filter = '', sort = 'rating';
 export function stars(e, onRate) {
@@ -58,7 +59,7 @@ export function lists(root) {
     fill(tabs, () => allLists().map(x => { const b = btn(x.name, () => { nav.list = x.key; filter = ''; query = search.value = ''; update(); }, 'tab'); b.append(el('span', { className: 'count', textContent: all('entry').filter(e => e.list === x.key).length })); b.setAttribute('aria-pressed', x.key === l.key); return b; }));
     search.placeholder = `Search ${l.name}`;
     fill(bar, () => [search, choose('Show', [['', 'Everything'], ['fav', 'Favourites'], ...l.status.map((s, i) => [i, s])], filter, v => { filter = v; document.activeElement.blur(); update(); }), choose('Sort', [['rating', 'Best rated'], ['title', 'A to Z'], ['new', 'Newest']], sort, v => { sort = v; document.activeElement.blur(); update(); })]);
-    fill(acts, () => [mine.some(e => e.status === 0) && btn('Pick one for me', () => { const p = mine.filter(e => e.status === 0), e = p[Math.floor(Math.random() * p.length)]; dialog('How about', el('p', { className: 'bigpick', textContent: e.title }), close => [btn('Close', close), btn('Start it', async () => { await save({ ...get(e.id), status: 1 }); close(); }, 'primary')]); }, 'plain'),
+    fill(acts, () => [(anilist() || trakt()) && (l.key === 'movies' || l.key === 'series') && btn(`Update from ${[anilist() && 'AniList', trakt() && 'Trakt'].filter(Boolean).join(' and ')}`, () => syncDialog(), 'plain'), mine.some(e => e.status === 0) && btn('Pick one for me', () => { const p = mine.filter(e => e.status === 0), e = p[Math.floor(Math.random() * p.length)]; dialog('How about', el('p', { className: 'bigpick', textContent: e.title }), close => [btn('Close', close), btn('Start it', async () => { await save({ ...get(e.id), status: 1 }); close(); }, 'primary')]); }, 'plain'),
       missing(l.key).length > 0 && btn(`Fill in details (${missing(l.key).length})`, () => fillDialog(l.key), 'plain'),
       l.id && btn('Rename list', () => { const i = el('input', { type: 'text', value: l.name, maxLength: 40, ariaLabel: 'List name' }); dialog('Rename list', i, close => [btn('Cancel', close), btn('Rename', async () => { if (!i.value.trim()) throw new Error('Give the list a name.'); await save({ ...get(l.id), name: i.value.trim() }); close(); }, 'primary')]); }, 'plain'),
       l.id && btn('Delete list', () => confirmBox('Delete list?', mine.length ? `${l.name} and its ${mine.length} title${mine.length > 1 ? 's' : ''} will be deleted.` : `${l.name} will be deleted.`, 'Delete', async () => { for (const e of mine) await remove(e.id); await remove(l.id); nav.list = 'movies'; update(); }), 'plain danger')]);

@@ -3,6 +3,7 @@ import { all, get, save, bus } from './core.js';
 import { el, attempt, today, nice, sortTasks, mins, hhmm, span, timeText } from './util.js';
 import { nav, pickDay, openDay, here } from './nav.js';
 import { editTask, setDone } from './tasks.js';
+import { onDay, eventDialog } from './gcal.js';
 import { month } from './calendar.js';
 
 const PX = 46; // height of one hour
@@ -59,6 +60,10 @@ export function panel(root) {
     const loose = list.filter(t => !t.time && !t.end);
     allDay.replaceChildren(...loose.slice(0, 4).map(t => el('button', { type: 'button', className: 'chip' + (t.done ? ' done' : ''), textContent: t.title, onclick: () => editTask(get(t.id) || t) })), loose.length > 4 ? el('span', { className: 'chip more', textContent: `${loose.length - 4} more` }) : '');
     const kids = Array.from({ length: 24 }, (_, h) => { const n = el('div', { className: 'hour' }, el('span', { textContent: hhmm(h * 60) })); n.style.top = h * PX + 'px'; n.style.height = PX + 'px'; return n; });
+    const evs = onDay(nav.date), whole = evs.filter(e => !e[2] || e[1] !== e[3]);
+    allDay.prepend(...whole.map(e => el('button', { type: 'button', className: 'chip evchip', textContent: e[0], onclick: () => eventDialog(e) })));
+    // Calendar events sit behind tasks and can't be dragged; change them in the calendar app.
+    kids.push(...evs.filter(e => e[2] && e[1] === nav.date && e[3] === nav.date).map(e => { const s = mins(e[2]), en = Math.max(s + 20, mins(e[4] || e[2])), b = el('button', { type: 'button', className: 'block evblock', ariaLabel: `${e[2]} ${e[0]}`, onclick: () => eventDialog(e) }, el('span', { className: 'bt', textContent: e[0] }), el('small', { textContent: `${e[2]} – ${e[4]}` })); b.style.top = (s / 60) * PX + 'px'; b.style.height = Math.max(22, ((en - s) / 60) * PX - 2) + 'px'; b.style.left = '46px'; b.style.width = 'calc(100% - 49px)'; return b; }));
     kids.push(...columns(list.filter(t => t.time || t.end)).map(block));
     if (nav.date === today()) { const d = new Date(), l = el('div', { className: 'nowline' }); l.style.top = ((d.getHours() * 60 + d.getMinutes()) / 60) * PX + 'px'; kids.push(l); }
     grid.replaceChildren(...kids);

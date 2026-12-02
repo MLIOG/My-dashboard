@@ -5,6 +5,7 @@ import { today, shift, at, sortTasks, PRIOS } from './util.js';
 import { monthTotals, balanceAt, money } from './money.js';
 import { withGames, statusName } from './listdata.js';
 import { PROVIDERS, isOnline, listModels, chat } from './providers.js';
+import { onDay } from './gcal.js';
 
 const NOTES_LIMIT = 8000, TASKS_LIMIT = 3000, CHAT_LIMIT = 6000;
 export const onPC = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -52,6 +53,8 @@ export function buildMessages(q) {
     let list = sortTasks(all('task').filter(x => !x.done)).map(x => `- ${x.title}${x.due ? ` (${when(x)})` : ''}${x.prio ? ` [${PRIOS[x.prio]}]` : ''}`).join('\n');
     if (list.length > TASKS_LIMIT) list = list.slice(0, TASKS_LIMIT) + '\n(more tasks left out)';
     parts.push(`<notes>\n${pickNotes(q.text, q.links || []) || '(none yet)'}\n</notes>`, `<plan>\nUnfinished tasks:\n${list || '(empty)'}\n</plan>`);
+    const ev = Array.from({ length: 8 }, (_, i) => shift(t, i)).flatMap(d => onDay(d).filter(e => e[1] === d || d === t).map(e => `- ${day(d)}: ${e[0]}${e[2] ? ` ${e[2]}-${e[4]}` : ', all day'}`));
+    if (ev.length) parts.push(`<calendar>\n${[...new Set(ev)].slice(0, 60).join('\n')}\n</calendar>`);
     const m = monthTotals(t.slice(0, 7));
     if (m.count || balanceAt(t.slice(0, 7))) parts.push(`<finances month="${t.slice(0, 7)}">\nIncome ${money(m.income)}, spent ${money(m.spent)}, this month's difference ${money(m.income - m.spent)}. Total balance, carried over from all months: ${money(balanceAt(t.slice(0, 7)))}. Spent by category: ${m.cats.slice(0, 12).map(c => `${c.name} ${money(c.spent)}`).join(', ') || 'none'}\n</finances>`);
     const lists = withGames().map(l => [l, all('entry').filter(e => e.list === l.key)]).filter(x => x[1].length).map(([l, es]) => `${l.name}: ${es.sort((a, b) => (b.rating || 0) - (a.rating || 0)).map(e => `${e.title} (${statusName(l, e.status)}${e.rating ? `, ${e.rating}/5` : ''})`).join('; ')}`).join('\n').slice(0, 2500);

@@ -8,6 +8,7 @@ import { addNote } from './notes.js';
 import { ask, sharing } from './ai.js';
 import { spotify, player } from './spotify.js';
 import { load as loadWeather, strip, rainChip } from './weather.js';
+import { onDay, eventRow } from './gcal.js';
 
 const hrs = n => `${Math.round(n * 10) / 10}`;
 export function ring(date) {
@@ -48,7 +49,8 @@ export function home(root) {
       const sect = (name, l, o) => l.length > 0 && el('div', { className: 'dsect' }, el('h3', { textContent: name }), l.map(t => taskRow(t, { noDate: true, subs: true, extra: rainChip, ...o })));
       const timed = day.filter(t => t.time || t.end), rest = day.filter(t => !t.time && !t.end), tags = [...new Set(rest.map(t => tagsOf(t.title)[0]).filter(Boolean))].sort();
       const upcoming = isToday ? sortTasks(all('task').filter(t => !t.done && t.due > date && t.due <= shift(date, 7))).slice(0, 4) : [];
-      return [sect('Overdue', late, { noDate: false }), sect('Schedule', timed, { timeFirst: true }), tags.map(g => sect(g[0].toUpperCase() + g.slice(1), rest.filter(t => tagsOf(t.title)[0] === g))), sect('Tasks', rest.filter(t => !tagsOf(t.title).length)), !day.length && !late.length && hint(isToday ? 'Nothing planned today. Add a task above, or click an hour in the timeline.' : 'Nothing planned for this day.'), sect('Coming up', upcoming, { noDate: false, subs: false })];
+      const evs = onDay(date);
+      return [sect('Overdue', late, { noDate: false }), evs.length > 0 && el('div', { className: 'dsect' }, el('h3', { textContent: 'Calendar' }), evs.map(eventRow)), sect('Schedule', timed, { timeFirst: true }), tags.map(g => sect(g[0].toUpperCase() + g.slice(1), rest.filter(t => tagsOf(t.title)[0] === g))), sect('Tasks', rest.filter(t => !tagsOf(t.title).length)), !day.length && !late.length && !evs.length && hint(isToday ? 'Nothing planned today. Add a task above, or click an hour in the timeline.' : 'Nothing planned for this day.'), sect('Coming up', upcoming, { noDate: false, subs: false })];
     });
     fill(rings, () => ring(date));
     fill(recent, () => {

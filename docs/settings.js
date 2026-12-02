@@ -4,13 +4,17 @@ import { el, toast, attempt, today, planText, parsePlan, fileName, zip, download
 import { btn, hint, icon, dialog, fill, choose } from './ui.js';
 import { go } from './nav.js';
 import { forget } from './remember.js';
-import { menu, saveMenu, defaultMenu, addDialog } from './sidebar.js';
-import { ai, conn, online, canHost, pcSeen, setHosting, statusLine, disconnect } from './ai.js';
+import { menu, saveMenu, defaultMenu, addDialog, barDialog } from './sidebar.js';
+import { ai, conn, online, canHost, pcSeen, setHosting, statusLine, disconnect, onPC } from './ai.js';
 import { connectDialog } from './connect.js';
 import { PROVIDERS } from './providers.js';
 import { spotify, connectSpotify, disconnectSpotify } from './spotify.js';
 import { place, weatherDialog, clearWeather } from './weather.js';
 import { steam, connectSteam, disconnectSteam } from './games.js';
+import { allowed as pcAllowed, setAllowed } from './pc.js';
+import { feeds, calendarDialog, disconnectCalendars } from './gcal.js';
+import { reminders, remindDialog } from './remind.js';
+import { anilist, trakt, anilistDialog, traktDialog, disconnect as unlinkMedia } from './media.js';
 import { home as smart, connectHome, disconnectHome } from './smarthome.js';
 import { newPass, readPass, signOut, setStay } from './gates.js';
 import { addTask } from './tasks.js';
@@ -120,7 +124,8 @@ export function settingsView(root) {
   const linkBox = el('div', { className: 'stack tight' });
   live(() => fill(linkBox, () => {
     const line = (name, on, about, open, off) => row(name, on ? 'Connected' : about, el('div', { className: 'row tight' }, btn(on ? 'Change' : 'Connect', open), on && btn('Disconnect', async () => { await off(); toast(name + ' disconnected'); }, 'plain')));
-    return [line('Weather', !!place(), 'Forecast and rain warnings', weatherDialog, clearWeather), line('Spotify', !!spotify(), 'Needs Spotify Premium', connectSpotify, disconnectSpotify), line('Steam', !!steam(), 'Your games and play time', connectSteam, disconnectSteam), line('Smart home', !!smart(), 'Through Home Assistant', connectHome, disconnectHome), row('Share to dashboard', 'On Android: add the dashboard to your home screen, then choose it in any app’s Share menu. What you share waits on the phone, unencrypted, until you unlock.', ''), row('Bank', 'Import a file from your bank in Finance', btn('Open Finance', () => go('finance')))];
+    const pcRow = onPC ? row('Phone control', 'Lets your phone play music, change the volume, lock, sleep or shut down this PC, while the dashboard is open here. Anyone who gets into your account could do the same.', el('input', { type: 'checkbox', className: 'switch', role: 'switch', ariaLabel: 'Phone control', checked: pcAllowed(), onchange: attempt(async e => { await setAllowed(e.target.checked); toast(e.target.checked ? 'Phone control is on' : 'Phone control is off'); }) })) : row('Phone control', 'Turn it on from the dashboard on your PC, then use My PC from the menu.', '');
+    return [line('Calendar', feeds().length > 0, 'Google, Outlook or iCloud', calendarDialog, disconnectCalendars), line('Phone reminders', !!reminders(), 'Through the free ntfy app', remindDialog, () => setSetting({ remind: null })), pcRow, line('Weather', !!place(), 'Forecast and rain warnings', weatherDialog, clearWeather), line('Spotify', !!spotify(), 'Needs Spotify Premium', connectSpotify, disconnectSpotify), line('Steam', !!steam(), 'Your games and play time', connectSteam, disconnectSteam), line('AniList', !!anilist(), 'Your anime list', anilistDialog, () => unlinkMedia('anilist')), line('Trakt', !!trakt(), 'Films and series you’ve watched', traktDialog, () => unlinkMedia('trakt')), line('Smart home', !!smart(), 'Through Home Assistant', connectHome, disconnectHome), row('Share to dashboard', 'On Android: add the dashboard to your home screen, then choose it in any app’s Share menu. What you share waits on the phone, unencrypted, until you unlock.', ''), row('Bank', 'Import a file from your bank in Finance', btn('Open Finance', () => go('finance')))];
   }))();
   const aiBox = el('div', { className: 'stack tight' });
   live(() => fill(aiBox, () => {
@@ -139,7 +144,7 @@ export function settingsView(root) {
   root.append(hero, el('div', { className: 'scards' },
     card('today', 'Appearance', 'How the dashboard looks on all your devices.', el('div', { className: 'themes', role: 'group', ariaLabel: 'Theme' }, themes), el('div', { className: 'swatches', role: 'group', ariaLabel: 'Colour' }, swatches)),
     card('menu', 'Menu', 'Build your own with the + in the sidebar. Right-click or long-press an item to delete it.', menuInfo,
-      action('plus', 'Add pages and folders', 'Choose what shows in the menu', () => addDialog()), action('plan', 'Use default menu', 'Planner, Notes, Life and Collections', () => setMenu(defaultMenu(), 'Default menu in use')), action('close', 'Reset menu', 'Start again with only the + sign', () => setMenu([], 'Menu reset'))),
+      action('plus', 'Add pages and folders', 'Choose what shows in the menu', () => addDialog()), action('menu', 'Phone bar', 'Choose up to 4 pages for the bar at the bottom of your phone', barDialog), action('plan', 'Use default menu', 'Planner, Notes, Life and Collections', () => setMenu(defaultMenu(), 'Default menu in use')), action('close', 'Reset menu', 'Start again with only the + sign', () => setMenu([], 'Menu reset'))),
     card('calendar', 'Region', 'Calendar and money.', row('Week starts on', '', segmented('Week starts on', [['1', 'Mon'], ['0', 'Sun'], ['6', 'Sat']], () => s().weekStart, v => setSetting({ weekStart: +v }))), row('Currency', 'Changes the symbol only. Amounts are not converted.', choose('Currency', ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CAD', 'AUD'].map(c => [c, c]), s().currency, v => setSetting({ currency: v })))),
     card('lock', 'Security', 'Everything is encrypted before it leaves this device.', stayRow, lockRow,
       

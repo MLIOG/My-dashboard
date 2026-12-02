@@ -9,7 +9,7 @@ const yearIn = s => { const m = (s || '').match(/\b(18[5-9]\d|19\d\d|20\d\d)\b/)
 const yearOfText = s => yearIn((s || '').match(/\b(?:is|was) (?:a|an|the) (\d{4})\b/)?.[1]);
 const short = s => { s = (s || '').replace(/\s+/g, ' ').trim(); return s.length > 420 ? s.slice(0, 420).replace(/\s\S*$/, '') + '…' : s; };
 export const safeCover = c => typeof c === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c);
-export const safeSource = s => s && ((s.name === 'Wikipedia' && /^https:\/\/en\.wikipedia\.org\//.test(s.url)) || (s.name === 'TVmaze' && /^https:\/\/www\.tvmaze\.com\//.test(s.url)));
+export const safeSource = s => s && ((s.name === 'Wikipedia' && /^https:\/\/en\.wikipedia\.org\//.test(s.url)) || (s.name === 'TVmaze' && /^https:\/\/www\.tvmaze\.com\//.test(s.url)) || (s.name === 'AniList' && /^https:\/\/anilist\.co\//.test(s.url)) || (s.name === 'Trakt' && /^https:\/\/trakt\.tv\//.test(s.url)));
 
 async function getJson(url, signal) {
   let r;
@@ -41,7 +41,7 @@ export async function search(title, key, signal) {
 }
 // Downloads a picture and redraws it small, so only plain pixels are kept.
 export async function cover(url, signal) {
-  if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\/|^https:\/\/static\.tvmaze\.com\//.test(url)) return '';
+  if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\/|^https:\/\/static\.tvmaze\.com\/|^https:\/\/s4\.anilist\.co\//.test(url)) return '';
   try {
     const r = await fetch(url, { signal, referrerPolicy: 'no-referrer', credentials: 'omit' }); if (!r.ok) return '';
     const img = await createImageBitmap(await r.blob()), k = Math.min(1, 240 / img.width, 360 / img.height), c = document.createElement('canvas');

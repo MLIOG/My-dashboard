@@ -8,7 +8,7 @@ import { folders } from './notes.js';
 import { allLists } from './listdata.js';
 import { palette } from './palette.js';
 
-const PAGES = { home: ['today', 'Today'], week: ['week', 'Week'], plan: ['plan', 'Plan'], board: ['board', 'Priorities'], calendar: ['calendar', 'Calendar'], notes: ['note', 'All notes'], finance: ['finance', 'Finance'], lists: ['lists', 'Collections'], ask: ['ask', 'Ask AI'], games: ['game', 'Games'], spotify: ['music', 'Spotify'], smart: ['bulb', 'Smart home'] };
+const PAGES = { home: ['today', 'Today'], week: ['week', 'Week'], plan: ['plan', 'Plan'], board: ['board', 'Priorities'], calendar: ['calendar', 'Calendar'], notes: ['note', 'All notes'], finance: ['finance', 'Finance'], lists: ['lists', 'Collections'], ask: ['ask', 'Ask AI'], games: ['game', 'Games'], pc: ['pc', 'My PC'], spotify: ['music', 'Spotify'], smart: ['bulb', 'Smart home'] };
 const page = ref => ({ id: uid(), ref }), folder = (name, refs) => ({ id: uid(), folder: name, items: refs.map(page) });
 export const defaultMenu = () => [folder('Planner', ['home', 'week', 'plan', 'board', 'calendar']), folder('Notes', ['notes']), folder('Life', ['finance', 'ask']), folder('Collections', ['games', 'list:movies', 'list:series'])];
 export const menu = () => settings().menu || [];
@@ -135,9 +135,30 @@ export function drawSidebar(side, view, done) {
     el('div', { className: 'menu' + (kids.length ? '' : ' none') }, kids, iconBtn('plus', 'Add to menu', () => addDialog(), 'addmenu')), el('span', { id: 'sync', role: 'status' }));
   side.scrollTop = top;
 }
-// The phone's bottom bar shows the first four pages of the menu.
+// The phone's bottom bar: up to four pages you choose, then Menu. Until chosen, the first four pages of the menu.
+const BAR_MAX = 4;
+export const barRefs = () => (Array.isArray(settings().bar) ? settings().bar : flat(menu()).map(x => x.ref)).map(r => (r === 'list:games' ? 'games' : r)).filter((r, i, l) => resolve(r) && l.indexOf(r) === i).slice(0, BAR_MAX);
+const saveBar = async (refs, text) => { const before = settings().bar; await setSetting({ bar: refs }); if (text) toast(text, 'Undo', attempt(() => setSetting({ bar: before ?? null }))); };
+const allPages = () => [...Object.keys(PAGES), ...allLists().map(l => 'list:' + l.key), ...folders().map(f => 'notes:' + f), ...allTags().map(([t]) => 'tag:' + t)];
+export function barDialog() {
+  let pick = barRefs();
+  const chosen = el('div', { className: 'stack tight' }), rest = el('div', { className: 'addgrid' }), note = el('p', { className: 'hint', role: 'status' });
+  function draw() {
+    note.textContent = `${pick.length} of ${BAR_MAX} chosen. Menu is always last.`;
+    chosen.replaceChildren(...pick.map((r, i) => { const x = resolve(r); return el('div', { className: 'barrow' }, icon(x.ic), el('span', { className: 'grow', textContent: x.label }), iconBtn('left', `Move ${x.label} left`, () => { if (i) { [pick[i - 1], pick[i]] = [pick[i], pick[i - 1]]; draw(); } }), iconBtn('right', `Move ${x.label} right`, () => { if (i < pick.length - 1) { [pick[i + 1], pick[i]] = [pick[i], pick[i + 1]]; draw(); } }), iconBtn('close', `Remove ${x.label}`, () => { pick.splice(i, 1); draw(); })); }), pick.length ? '' : el('p', { className: 'hint', textContent: 'Only Menu will show.' }));
+    rest.replaceChildren(...allPages().filter(r => !pick.includes(r)).map(r => { const x = resolve(r), b = btn('', () => { if (pick.length >= BAR_MAX) throw new Error(`The bar holds ${BAR_MAX} pages. Remove one first.`); pick.push(r); draw(); }, 'addtile'); b.disabled = pick.length >= BAR_MAX; b.append(icon(x.ic), el('span', { className: 'grow', textContent: x.label })); return b; }));
+  }
+  draw();
+  const d = dialog('Phone bar', el('div', { className: 'stack' }, note, chosen, el('h3', { textContent: 'Add' }), rest), close => [btn('Same as menu', async () => { await setSetting({ bar: null }); close(); toast('The bar follows your menu again'); }, 'plain'), btn('Cancel', close), btn('Save', async () => { await saveBar([...pick]); close(); toast('Phone bar saved'); }, 'primary')]);
+  d.classList.add('wide'); return d;
+}
 export function drawBar(bar, view, toggle, done) {
   if (!state.key || !state.ready || state.screenLocked) return bar.replaceChildren();
-  const first = flat(menu()).map(x => resolve(x.ref)).filter(Boolean).slice(0, 4);
-  bar.replaceChildren(...first.map(r => { const b = el('button', { type: 'button', onclick: () => { done(); r.open(); } }, icon(r.ic), el('span', { textContent: r.label })); b.setAttribute('aria-current', r.on(view) ? 'page' : 'false'); return b; }), el('button', { type: 'button', onclick: toggle }, icon('menu'), el('span', { textContent: 'Menu' })));
+  const refs = barRefs();
+  bar.replaceChildren(...refs.map((ref, i) => {
+    const r = resolve(ref), b = el('button', { type: 'button', onclick: () => { done(); r.open(); } }, icon(r.ic), el('span', { textContent: r.label }));
+    b.setAttribute('aria-current', r.on(view) ? 'page' : 'false');
+    pressable(b, () => [['Change the bar', barDialog], ['Remove', () => saveBar(refs.filter(x => x !== ref), `${r.label} removed from the bar`), 'danger'], i > 0 && ['Move left', () => { const l = [...refs]; [l[i - 1], l[i]] = [l[i], l[i - 1]]; return saveBar(l); }], i < refs.length - 1 && ['Move right', () => { const l = [...refs]; [l[i + 1], l[i]] = [l[i], l[i + 1]]; return saveBar(l); }]]);
+    return b;
+  }), (() => { const m = el('button', { type: 'button', onclick: toggle }, icon('menu'), el('span', { textContent: 'Menu' })); pressable(m, () => [['Change the bar', barDialog]]); return m; })());
 }
