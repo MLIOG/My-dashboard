@@ -94,14 +94,14 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--page);co
 
 @media (max-width:1180px){
   #app,#app.nopanel{grid-template:auto minmax(0,1fr)/232px minmax(0,1fr);grid-template-areas:"side top" "side main"}
-  #top{grid-area:top;display:flex;align-items:center;gap:4px;padding:6px 10px;padding-top:calc(6px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line)}#top b{flex:1}#app.nopanel .paneltoggle{display:none}#top>.iconbtn:first-child{display:none}
+  #top{grid-area:top;display:flex;align-items:center;gap:4px;padding:6px 10px;padding-top:calc(6px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line)}#top b{flex:1}#app.nopanel .paneltoggle{display:none}
   #panel,#app.nopanel #panel{position:fixed;top:0;right:0;bottom:0;width:min(330px,88vw);z-index:20;visibility:hidden;transform:translateX(100%);transition:transform .18s,visibility .18s;padding-top:calc(16px + env(safe-area-inset-top,0px))}#app.panelopen #panel{transform:none;visibility:visible}
   .sideopen #scrim,.panelopen #scrim{display:block;position:fixed;inset:0;background:rgb(0 0 0/.4);z-index:15}
 }
 @media (max-width:800px){
   input:not([type=checkbox]),textarea,select{font-size:16px!important}
   #app,#app.nopanel{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "main" "bar"}
-  #top>.iconbtn:first-child{display:inline-grid}
+  
   #side{position:fixed;top:0;left:0;bottom:0;width:min(290px,84vw);z-index:20;visibility:hidden;transform:translateX(-100%);transition:transform .18s,visibility .18s;padding-top:calc(14px + env(safe-area-inset-top,0px))}#app.sideopen #side{transform:none;visibility:visible}.nav{min-height:40px}
   #bar{grid-area:bar;display:flex;border-top:1px solid var(--line);padding:3px 3px calc(3px + env(safe-area-inset-bottom,0px))}#bar button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:12px;padding:5px 0;color:var(--soft)}#bar button[aria-current=page]{color:var(--accent);font-weight:600}
   .view{padding:16px 16px 28px}.v-notes{padding-bottom:0}.v-ask{padding-bottom:10px}.capture{flex-wrap:wrap}.capture>input{flex:1 1 100%}.capture button{flex:1}
@@ -188,3 +188,8 @@ progress{width:100%;height:10px;accent-color:var(--mark)}
 .herotop>.grow{min-width:0}.herotop>.grow>p:not(.status){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:560px){.herotop{flex-wrap:wrap}.herotop>.row{flex:1 1 100%}.herotop>.row button{flex:1}.hero h1{font-size:24px}.hero .status{font-size:13px}}
 .barrow{display:flex;gap:8px;align-items:center;background:var(--sunk);border-radius:8px;padding:4px 4px 4px 12px}.barrow .ic{color:var(--accent)}#bar button{-webkit-touch-callout:none;user-select:none}
+
+/* Connections page */
+.v-connections{max-width:1060px}.v-connections h2{margin-top:6px}.conns{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}
+.conn{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:flex-start;transition:border-color .2s}.conn>.row{width:100%}.conn b{font-weight:600;display:block}.conn.on{border-color:color-mix(in srgb,var(--mark) 45%,var(--line));background:color-mix(in srgb,var(--wash) 45%,var(--page))}.conn.on small:first-of-type{color:var(--accent)}.conn .switch{align-self:flex-end}
+#top b{padding-left:6px}

@@ -3,19 +3,12 @@ import { state, bus, all, get, save, settings, setSetting, pref, lock } from './
 import { el, toast, attempt, today, planText, parsePlan, fileName, zip, download } from './util.js';
 import { btn, hint, icon, dialog, fill, choose } from './ui.js';
 import { go } from './nav.js';
+import { connectedCount } from './connections.js';
 import { forget } from './remember.js';
 import { menu, saveMenu, defaultMenu, addDialog, barDialog } from './sidebar.js';
 import { ai, conn, online, canHost, pcSeen, setHosting, statusLine, disconnect, onPC } from './ai.js';
 import { connectDialog } from './connect.js';
 import { PROVIDERS } from './providers.js';
-import { spotify, connectSpotify, disconnectSpotify } from './spotify.js';
-import { place, weatherDialog, clearWeather } from './weather.js';
-import { steam, connectSteam, disconnectSteam } from './games.js';
-import { allowed as pcAllowed, setAllowed } from './pc.js';
-import { feeds, calendarDialog, disconnectCalendars } from './gcal.js';
-import { reminders, remindDialog } from './remind.js';
-import { anilist, trakt, anilistDialog, traktDialog, disconnect as unlinkMedia } from './media.js';
-import { home as smart, connectHome, disconnectHome } from './smarthome.js';
 import { newPass, readPass, signOut, setStay } from './gates.js';
 import { addTask } from './tasks.js';
 import { addNote, freeTitle } from './notes.js';
@@ -121,12 +114,8 @@ export function settingsView(root) {
   };
   drawMethods();
 
-  const linkBox = el('div', { className: 'stack tight' });
-  live(() => fill(linkBox, () => {
-    const line = (name, on, about, open, off) => row(name, on ? 'Connected' : about, el('div', { className: 'row tight' }, btn(on ? 'Change' : 'Connect', open), on && btn('Disconnect', async () => { await off(); toast(name + ' disconnected'); }, 'plain')));
-    const pcRow = onPC ? row('Phone control', 'Lets your phone play music, change the volume, lock, sleep or shut down this PC, while the dashboard is open here. Anyone who gets into your account could do the same.', el('input', { type: 'checkbox', className: 'switch', role: 'switch', ariaLabel: 'Phone control', checked: pcAllowed(), onchange: attempt(async e => { await setAllowed(e.target.checked); toast(e.target.checked ? 'Phone control is on' : 'Phone control is off'); }) })) : row('Phone control', 'Turn it on from the dashboard on your PC, then use My PC from the menu.', '');
-    return [line('Calendar', feeds().length > 0, 'Google, Outlook or iCloud', calendarDialog, disconnectCalendars), line('Phone reminders', !!reminders(), 'Through the free ntfy app', remindDialog, () => setSetting({ remind: null })), pcRow, line('Weather', !!place(), 'Forecast and rain warnings', weatherDialog, clearWeather), line('Spotify', !!spotify(), 'Needs Spotify Premium', connectSpotify, disconnectSpotify), line('Steam', !!steam(), 'Your games and play time', connectSteam, disconnectSteam), line('AniList', !!anilist(), 'Your anime list', anilistDialog, () => unlinkMedia('anilist')), line('Trakt', !!trakt(), 'Films and series you’ve watched', traktDialog, () => unlinkMedia('trakt')), line('Smart home', !!smart(), 'Through Home Assistant', connectHome, disconnectHome), row('Share to dashboard', 'On Android: add the dashboard to your home screen, then choose it in any app’s Share menu. What you share waits on the phone, unencrypted, until you unlock.', ''), row('Bank', 'Import a file from your bank in Finance', btn('Open Finance', () => go('finance')))];
-  }))();
+  const linkNote = el('small');
+  live(() => { const [n, all] = connectedCount(); linkNote.textContent = `${n} of ${all} connected`; })();
   const aiBox = el('div', { className: 'stack tight' });
   live(() => fill(aiBox, () => {
     const c = conn(), ok = !!c && (online() || canHost() ? ai.ready : pcSeen());
@@ -152,7 +141,7 @@ export function settingsView(root) {
       action('note', 'New recovery code', 'The old code stops working', () => passBox('New recovery code', hint('The old code stops working.'), async raw => { const r = await C.withNewRecovery(state.vault, raw); await state.store.updateVault(r.vault); state.vault = r.vault; dialog('Your new recovery code', el('div', { className: 'stack' }, el('p', { className: 'code', textContent: r.recovery }), hint('Save it now. It won’t be shown again.')), close => [btn('I’ve saved it', close, 'primary')]); }))),
     card('gear', 'Sign-in', 'How you get into your account.', methods),
     card('ask', 'Your AI', 'Connect the one you want. Only your account uses it.', aiBox),
-    card('panel', 'Connections', 'Link other things you use. Add their pages with the + in the menu.', linkBox),
+    card('panel', 'Connections', 'Calendar, reminders, weather, Steam, Spotify, smart home and more.', el('button', { type: 'button', className: 'sact', onclick: () => go('connections') }, el('span', { className: 'badge small' }, icon('panel')), el('span', { className: 'grow' }, el('b', { textContent: 'Open connections' }), linkNote), icon('right'))),
     card('folder', 'Your data', 'Take it with you or bring it in.', action('note', 'Download as text files', 'Readable by anyone who has the file', exportFiles), action('lock', 'Download encrypted backup', 'Opens only with your passphrase or recovery code', backup), action('plus', 'Import or restore', 'Text files, PLAN.txt or a backup', () => file.click()), file, state.damaged ? el('p', { className: 'error', textContent: `${state.damaged} saved item(s) could not be read and were left untouched.` }) : null),
     el('section', { className: 'scard dangerzone' }, el('div', { className: 'srow' }, el('div', { className: 'grow' }, el('b', { textContent: 'Delete account' }), el('small', { textContent: 'Permanently erases your data and your login, on every device.' })), btn('Delete account', deleteAccount, 'danger')))));
   const update = () => refreshers.forEach(f => f());

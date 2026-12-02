@@ -22,6 +22,7 @@ import { spotifyView, catchReply } from './spotify.js';
 import { smartView } from './smarthome.js';
 import { games } from './games.js';
 import { pcView } from './pc.js';
+import { connections } from './connections.js';
 import './remind.js';
 import './share.js';
 
@@ -30,15 +31,15 @@ if (top !== self) { document.body.textContent = ''; throw new Error('framed'); }
 
 catchReply();
 const $ = id => document.getElementById(id);
-const views = { home, week, plan, board, calendar, notes, finance, lists, ask: askView, tag: tagView, settings: settingsView, spotify: spotifyView, smart: smartView, games, pc: pcView };
-const NAMES = { home: 'Today', week: 'Week', plan: 'Plan', board: 'Priorities', calendar: 'Calendar', notes: 'Notes', finance: 'Finance', lists: 'Collections', ask: 'Ask', tag: 'Tag', settings: 'Settings', spotify: 'Spotify', smart: 'Smart home', games: 'Games', pc: 'My PC' };
+const views = { home, week, plan, board, calendar, notes, finance, lists, ask: askView, tag: tagView, settings: settingsView, spotify: spotifyView, smart: smartView, games, pc: pcView, connections };
+const NAMES = { home: 'Today', week: 'Week', plan: 'Plan', board: 'Priorities', calendar: 'Calendar', notes: 'Notes', finance: 'Finance', lists: 'Collections', ask: 'Ask', tag: 'Tag', settings: 'Settings', spotify: 'Spotify', smart: 'Smart home', games: 'Games', pc: 'My PC', connections: 'Connections' };
 const PANEL = ['home', 'plan', 'week'];
 let update = null, side = null, shown = null, day = today();
 const drawer = which => { $('app').classList.toggle('sideopen', which === 'side'); $('app').classList.toggle('panelopen', which === 'panel'); };
 
 const toggleSide = () => drawer($('app').classList.contains('sideopen') ? '' : 'side');
 function sidebar() { drawSidebar($('side'), shown, () => drawer()); drawBar($('bar'), shown, toggleSide, () => drawer()); showSync(); }
-$('top').append(iconBtn('menu', 'Menu', () => drawer('side')), el('b', { id: 'topname' }), iconBtn('search', 'Search', palette), iconBtn('panel', 'Timeline', () => drawer('panel'), 'plain paneltoggle'));
+$('top').append(el('b', { id: 'topname' }), iconBtn('search', 'Search', palette), iconBtn('panel', 'Timeline', () => drawer('panel'), 'plain paneltoggle'));
 $('scrim').onclick = () => drawer();
 addEventListener('keydown', e => { if (e.key === 'Escape') drawer(); });
 
