@@ -2,7 +2,7 @@
 // The PC program fetches it; the events are kept encrypted so every device shows them.
 import { state, bus, get, save, remove } from './core.js';
 import { el, attempt, toast, today, shift, nice } from './util.js';
-import { btn, hint, dialog, field } from './ui.js';
+import { btn, hint, dialog, field, appNote } from './ui.js';
 import { onPC } from './ai.js';
 import { readCalendar } from './ics.js';
 
@@ -30,7 +30,7 @@ setInterval(() => { if (due()) syncCalendars().catch(() => {}); }, 120000);
 bus.addEventListener('gate', () => setTimeout(() => { if (due()) syncCalendars().catch(() => {}); }, 4000));
 
 export function calendarDialog() {
-  if (!onPC) return dialog('Calendars', hint('Add calendars from the dashboard program on your PC. They then show on every device.'), close => [btn('OK', close, 'primary')]);
+  if (!onPC) return dialog('Calendars', el('div', { className: 'stack' }, hint('Add calendars from the dashboard app on your PC. They then show on every device, including this one.'), appNote('Adding a calendar')), close => [btn('OK', close, 'primary')]);
   const name = el('input', { type: 'text', placeholder: 'Name, like Personal', ariaLabel: 'Name', maxLength: 30 }), url = el('input', { type: 'password', placeholder: 'Paste the secret address', ariaLabel: 'Secret address', autocomplete: 'off', spellcheck: false, maxLength: 1000 });
   const list = el('div', { className: 'stack tight' }), out = (href, t) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: t });
   const draw = () => list.replaceChildren(...feeds().map((f, i) => el('div', { className: 'row between' }, el('span', { textContent: f.name }), btn('Remove', async () => { const l = feeds().filter((_, j) => j !== i); await save({ id: 'calfeeds', type: 'calfeeds', feeds: l }); if (!l.length && get('calevents')) await remove('calevents'); else await syncCalendars().catch(() => {}); draw(); }, 'plain'))), feeds().length ? '' : hint('No calendars yet.'));

@@ -2,7 +2,7 @@
 // Steam is read by the PC program; the result is kept encrypted, so the phone can show it too.
 import { state, bus, all, get, save, remove } from './core.js';
 import { el, toast, attempt, nice, iso } from './util.js';
-import { btn, hint, dialog, fill, choose, field } from './ui.js';
+import { btn, hint, dialog, fill, choose, field, appNote } from './ui.js';
 import { onPC } from './ai.js';
 import { GAMES, PLATFORMS, plainTitle } from './listdata.js';
 import { edit, details, addTitle, card } from './lists.js';
@@ -29,7 +29,7 @@ let tried = 0;
 bus.addEventListener('gate', () => setTimeout(daily, 5000)); setInterval(daily, 600000);
 export async function disconnectSteam() { if (get('steamlib')) await remove('steamlib'); await remove('steam'); }
 export function connectSteam() {
-  if (!onPC) return dialog('Connect Steam', hint('Connect Steam from the dashboard program on your PC. Your library then shows here too.'), close => [btn('OK', close, 'primary')]);
+  if (!onPC) return dialog('Connect Steam', el('div', { className: 'stack' }, hint('Connect Steam from the dashboard app on your PC. Your library then shows here too.'), appNote('Connecting Steam')), close => [btn('OK', close, 'primary')]);
   const old = get('steam'), out = (href, t) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: t });
   const key = el('input', { type: 'password', autocomplete: 'off', placeholder: old?.key ? 'Saved. Paste a new one to replace it' : 'Paste your key', ariaLabel: 'Steam key', maxLength: 60 }), who = el('input', { type: 'text', value: old?.steamid || '', placeholder: 'Profile link or Steam ID', ariaLabel: 'Steam profile', autocomplete: 'off', spellcheck: false, maxLength: 200 });
   const d = dialog('Connect Steam', el('div', { className: 'stack' }, el('ol', { className: 'steps' }, el('li', {}, 'Get your own key from ', out('https://steamcommunity.com/dev/apikey', 'Steam'), '. For the domain name, enter localhost. It’s personal, so don’t share it.'), el('li', {}, 'In Steam, open your profile, then Edit Profile, Privacy, and set Game details to Public if your games don’t show.'), el('li', {}, 'Paste the key and your profile link.')), field('Key', key), field('Profile', who), hint('The key and your library are encrypted with your account. Only the games you own and your play time are read. This isn’t made or endorsed by Valve.')), close => [btn('Cancel', close), btn('Connect', async () => {

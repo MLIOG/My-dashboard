@@ -60,6 +60,7 @@ export function firebaseStore(config) {
       await A.deleteUser(auth.currentUser);
       await F.terminate(db).catch(() => {}); await F.clearIndexedDbPersistence(db).catch(() => {}); // the encrypted copy on this device
     }),
+    clearLocal: async () => { await F.terminate(db).catch(() => {}); await F.clearIndexedDbPersistence(db).catch(() => {}); },
     signOut: () => A.signOut(auth),
 
     getVault: wrap(async () => {

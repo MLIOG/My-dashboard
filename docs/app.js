@@ -23,6 +23,7 @@ import { smartView } from './smarthome.js';
 import { games } from './games.js';
 import { pcView } from './pc.js';
 import { connections } from './connections.js';
+import { privacy } from './privacy.js';
 import './remind.js';
 import './share.js';
 
@@ -31,8 +32,8 @@ if (top !== self) { document.body.textContent = ''; throw new Error('framed'); }
 
 catchReply();
 const $ = id => document.getElementById(id);
-const views = { home, week, plan, board, calendar, notes, finance, lists, ask: askView, tag: tagView, settings: settingsView, spotify: spotifyView, smart: smartView, games, pc: pcView, connections };
-const NAMES = { home: 'Today', week: 'Week', plan: 'Plan', board: 'Priorities', calendar: 'Calendar', notes: 'Notes', finance: 'Finance', lists: 'Collections', ask: 'Ask', tag: 'Tag', settings: 'Settings', spotify: 'Spotify', smart: 'Smart home', games: 'Games', pc: 'My PC', connections: 'Connections' };
+const views = { home, week, plan, board, calendar, notes, finance, lists, ask: askView, tag: tagView, settings: settingsView, spotify: spotifyView, smart: smartView, games, pc: pcView, connections, privacy };
+const NAMES = { home: 'Today', week: 'Week', plan: 'Plan', board: 'Priorities', calendar: 'Calendar', notes: 'Notes', finance: 'Finance', lists: 'Collections', ask: 'Ask', tag: 'Tag', settings: 'Settings', spotify: 'Spotify', smart: 'Smart home', games: 'Games', pc: 'My PC', connections: 'Connections', privacy: 'Privacy' };
 const PANEL = ['home', 'plan', 'week'];
 let update = null, side = null, shown = null, day = today();
 const drawer = which => { $('app').classList.toggle('sideopen', which === 'side'); $('app').classList.toggle('panelopen', which === 'panel'); };

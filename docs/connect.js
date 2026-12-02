@@ -1,6 +1,6 @@
 // The step-by-step setup for connecting an AI to this account.
 import { el, attempt, toast } from './util.js';
-import { btn, hint, icon, field } from './ui.js';
+import { btn, hint, icon, field, APP_URL } from './ui.js';
 import { PROVIDERS, isOnline, listModels, chat } from './providers.js';
 import { conn, connect, onPC } from './ai.js';
 
@@ -10,7 +10,7 @@ const steps = (...list) => el('ol', { className: 'steps' }, list.filter(Boolean)
 
 function guide(id) {
   const p = PROVIDERS[id], mac = /Mac/.test(navigator.userAgent), win = /Windows/.test(navigator.userAgent), here = location.origin;
-  if (id === 'pc') return steps(['Install ', out('https://nodejs.org', 'Node.js'), ' and ', out('https://ollama.com/download', 'Ollama'), ' on your PC.'], ['Download a model:', code('ollama pull qwen3.5:9b')], ['Get this project from ', out('https://github.com/MLIOG/My-dashboard', 'GitHub'), ' and run Start Dashboard.bat.'], 'Sign in and unlock it at http://localhost:4321. It answers while that page is open, for your phone too.');
+  if (id === 'pc') return steps(['Install ', out('https://nodejs.org', 'Node.js'), ' and ', out('https://ollama.com/download', 'Ollama'), ' on your PC.'], ['Download a model:', code('ollama pull qwen3.5:9b')], ['Get this project from ', out(APP_URL, 'GitHub'), ' and run Start Dashboard.bat.'], 'Sign in and unlock it at http://localhost:4321. It answers while that page is open, for your phone too.');
   if (id === 'ollama') return steps(['Install ', out('https://ollama.com/download', 'Ollama'), ' on this computer.'], ['Download a model. This one suits a graphics card with 8 GB; try qwen3.5:4b for less:', code('ollama pull qwen3.5:9b')],
     !onPC && [`Let this site use it. ${win ? 'In PowerShell' : mac ? 'In Terminal' : 'Set this before Ollama starts'}:`, code(win ? `[Environment]::SetEnvironmentVariable("OLLAMA_ORIGINS","${here}","User")` : mac ? `launchctl setenv OLLAMA_ORIGINS "${here}"` : `OLLAMA_ORIGINS="${here}"`), 'This replaces any sites you allowed before. Then quit Ollama completely and open it again.'],
     !onPC && 'If the browser asks to connect to this device or your local network, allow it. Chrome, Edge and Firefox on a computer work best.');

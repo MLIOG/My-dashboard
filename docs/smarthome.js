@@ -2,7 +2,7 @@
 // The PC program talks to it on the home network. A phone leaves a short-lived request for the PC.
 import { state, bus, all, get, save, remove, pref, uid } from './core.js';
 import { el, attempt, toast } from './util.js';
-import { btn, hint, head, dialog, field, fill, icon } from './ui.js';
+import { btn, hint, head, dialog, field, fill, icon, appNote } from './ui.js';
 import { onPC } from './ai.js';
 
 export const DOMAINS = { light: 'Lights', switch: 'Plugs and switches', fan: 'Fans', media_player: 'TVs and speakers', humidifier: 'Humidifiers', input_boolean: 'Toggles', scene: 'Scenes', script: 'Scripts' };
@@ -110,7 +110,7 @@ export const disconnectHome = async () => { for (const c of all('homecmd')) awai
 export function connectHome() {
   const old = get('smarthome'), url = el('input', { type: 'text', value: old?.url || 'http://homeassistant.local:8123', ariaLabel: 'Address', autocomplete: 'off', spellcheck: false }), tok = el('input', { type: 'password', autocomplete: 'off', placeholder: old?.token ? 'Saved. Paste a new one to replace it' : 'Paste the token', ariaLabel: 'Token', maxLength: 600 });
   const out = (href, text) => el('a', { href, target: '_blank', rel: 'noopener noreferrer', textContent: text });
-  const d = dialog('Connect Home Assistant', el('div', { className: 'stack' }, el('ol', { className: 'steps' }, el('li', {}, out('https://www.home-assistant.io/installation/', 'Install Home Assistant'), ' on something that stays on at home, and add your lights and plugs to it.'), el('li', {}, 'In it, open your profile, then Security, and create a long-lived access token.'), el('li', {}, onPC ? 'Enter its address and the token here.' : 'Set it up in the dashboard program on your PC. From here, only a Home Assistant Cloud address works (ending in ui.nabu.casa), and its CORS setting must allow this site.')), field('Address', url), field('Token', tok), hint('The token is encrypted with your account and can control your home, so treat it like a password. Locks, alarms and garage doors are left out on purpose.')), close => [btn('Cancel', close), btn('Test and connect', async () => {
+  const d = dialog('Connect Home Assistant', el('div', { className: 'stack' }, el('ol', { className: 'steps' }, el('li', {}, out('https://www.home-assistant.io/installation/', 'Install Home Assistant'), ' on something that stays on at home, and add your lights and plugs to it.'), el('li', {}, 'In it, open your profile, then Security, and create a long-lived access token.'), el('li', {}, onPC ? 'Enter its address and the token here.' : 'Set it up in the dashboard program on your PC. From here, only a Home Assistant Cloud address works (ending in ui.nabu.casa), and its CORS setting must allow this site.')), appNote('A Home Assistant at home') || '', field('Address', url), field('Token', tok), hint('The token is encrypted with your account and can control your home, so treat it like a password. Locks, alarms and garage doors are left out on purpose.')), close => [btn('Cancel', close), btn('Test and connect', async () => {
     const h = { url: cleanUrl(url.value), token: tok.value.trim() || (cleanUrl(url.value) === old?.url ? old.token : '') };
     if (!h.token) throw new Error('Paste the token.'); if (/\s/.test(h.token)) throw new Error('That token has spaces in it. Copy it again.');
     if (!direct(h)) throw new Error('Connect this one from the dashboard program on your PC.');

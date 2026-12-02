@@ -2,7 +2,7 @@
 // The phone leaves a short-lived request; the dashboard open on the PC carries it out.
 import { state, bus, all, get, save, remove, pref } from './core.js';
 import { el, attempt, toast } from './util.js';
-import { btn, hint, head, icon, confirmBox } from './ui.js';
+import { btn, hint, head, icon, confirmBox, appNote } from './ui.js';
 import { onPC } from './ai.js';
 
 export const ACTIONS = {
@@ -52,7 +52,7 @@ export function pcView(root) {
   const note = el('p', { className: 'hint', role: 'status' }), grid = el('div', { className: 'pcgrid' });
   const button = a => { const [ic, label] = ACTIONS[a]; return el('button', { type: 'button', className: 'device pcbtn', onclick: attempt(() => (ASK[a] ? confirmBox(label, ASK[a], label, () => send(a)) : send(a))) }, icon(ic), el('b', { textContent: label })); };
   const group = (name, keys) => el('section', { className: 'group' }, el('h3', { textContent: name }), el('div', { className: 'devices' }, keys.map(button)));
-  root.append(head('My PC'), note, grid);
+  root.append(head('My PC'), note, appNote('Controlling your PC') || '', grid);
   function update() {
     note.textContent = onPC ? (allowed() ? 'Phone control is on for this PC.' : 'Phone control is off. Turn it on in Settings, under Connections.') : there() ? 'Your PC is connected.' : 'Your PC isn’t connected. Open and unlock the dashboard on it, with phone control turned on.';
     grid.replaceChildren(group('Music and sound', ['playpause', 'prev', 'next', 'voldown', 'volup', 'mute']), group('Screen and power', ['screenoff', 'lock', 'sleep', 'shutdown', 'cancel']));

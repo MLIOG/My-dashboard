@@ -1,10 +1,10 @@
 import { bus, all, get, save, remove, uid } from './core.js';
 import { el, toast, attempt, nice, PLAN, offered, markdown } from './util.js';
-import { btn, hint, head, dialog, fill } from './ui.js';
+import { btn, hint, head, dialog, fill, appNote } from './ui.js';
 import { nav, openNote } from './nav.js';
 import { addTask, editTask } from './tasks.js';
 import { addNote } from './notes.js';
-import { ask, stop, retry, live, conn, online, sharing, setSharing, statusLine, waitLine, moved } from './ai.js';
+import { ask, stop, retry, live, conn, online, sharing, setSharing, statusLine, waitLine, moved, pcSeen } from './ai.js';
 import { connectDialog } from './connect.js';
 import { PROVIDERS } from './providers.js';
 
@@ -44,7 +44,7 @@ function answer(q) {
   return el('div', { className: 'msg' }, el('p', { className: 'q', textContent: q.text }), body, acts);
 }
 export function askView(root) {
-  const chat = el('div', { className: 'chat' }), input = el('textarea', { rows: 3, placeholder: 'Ask anything, or ask for a plan', ariaLabel: 'Your question' }), about = el('div'), share = el('input', { type: 'checkbox', checked: sharing(), onchange: () => setSharing(share.checked) }), status = el('p', { className: 'hint' }), shareText = el('span');
+  const chat = el('div', { className: 'chat' }), input = el('textarea', { rows: 3, placeholder: 'Ask anything, or ask for a plan', ariaLabel: 'Your question' }), about = el('div'), share = el('input', { type: 'checkbox', checked: sharing(), onchange: () => setSharing(share.checked) }), status = el('p', { className: 'hint' }), shareText = el('span'), note = el('div');
   const older = el('select', { ariaLabel: 'Conversation', onchange: () => { nav.convo = older.value || uid(); update(); } });
   nav.convo ||= all('question').sort((a, b) => b.created - a.created)[0]?.convo || uid();
   if (nav.about) nav.convo = uid();
@@ -53,6 +53,7 @@ export function askView(root) {
     const n = nav.about && get(nav.about);
     about.replaceChildren(...(n ? [el('p', { className: 'hint' }, `About ${n.title}.txt `, btn('Remove', () => { nav.about = null; update(); }, 'plain'))] : []));
     status.textContent = statusLine(); share.checked = sharing();
+    note.replaceChildren(...[conn()?.provider === 'pc' && !pcSeen() && appNote('Your AI')].filter(Boolean));
     shareText.textContent = online() ? `Let ${PROVIDERS[conn().provider].name} read my dashboard` : 'Let it read my dashboard';
     const firsts = {}; for (const q of all('question').sort((a, b) => a.created - b.created)) firsts[q.convo] ??= q;
     const opts = Object.values(firsts).reverse().map(q => el('option', { value: q.convo, textContent: q.text.slice(0, 50) }));
@@ -64,7 +65,7 @@ export function askView(root) {
   }
   input.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && innerWidth > 800) { e.preventDefault(); if (input.value.trim()) send(input.value.trim()); } };
   root.append(head('Ask', older, btn('New', () => { nav.convo = uid(); update(); input.focus(); })), chat, about,
-    el('form', { className: 'askform', onsubmit: e => { e.preventDefault(); if (input.value.trim()) send(input.value.trim()); } }, input, el('div', { className: 'row between' }, el('label', { className: 'check' }, share, shareText), el('button', { className: 'primary', textContent: 'Ask' })), status));
+    el('form', { className: 'askform', onsubmit: e => { e.preventDefault(); if (input.value.trim()) send(input.value.trim()); } }, input, el('div', { className: 'row between' }, el('label', { className: 'check' }, share, shareText), el('button', { className: 'primary', textContent: 'Ask' })), status, note));
   update(); chat.scrollTop = chat.scrollHeight;
   bus.addEventListener('sync', update); bus.addEventListener('openconvo', update);
   update.leave = () => { bus.removeEventListener('sync', update); bus.removeEventListener('openconvo', update); };

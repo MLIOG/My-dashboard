@@ -4,9 +4,10 @@ import { el, toast, attempt, today, planText, parsePlan, fileName, zip, download
 import { btn, hint, icon, dialog, fill, choose } from './ui.js';
 import { go } from './nav.js';
 import { connectedCount } from './connections.js';
+import { clearDevice } from './privacy.js';
 import { forget } from './remember.js';
 import { menu, saveMenu, defaultMenu, addDialog, barDialog } from './sidebar.js';
-import { ai, conn, online, canHost, pcSeen, setHosting, statusLine, disconnect, onPC } from './ai.js';
+import { ai, conn, online, canHost, pcSeen, setHosting, statusLine, disconnect, onPC, sharing, setSharing } from './ai.js';
 import { connectDialog } from './connect.js';
 import { PROVIDERS } from './providers.js';
 import { newPass, readPass, signOut, setStay } from './gates.js';
@@ -116,6 +117,8 @@ export function settingsView(root) {
 
   const linkNote = el('small');
   live(() => { const [n, all] = connectedCount(); linkNote.textContent = `${n} of ${all} connected`; })();
+  const privBox = el('div', { className: 'stack tight' });
+  live(() => fill(privBox, () => (conn() ? [row('Let the AI read my dashboard', online() ? `Sends your notes, plan, finances and collections to ${PROVIDERS[conn().provider].name} with each question. Off by default.` : 'Your AI runs on your own computer, so this stays at home.', el('input', { type: 'checkbox', className: 'switch', role: 'switch', ariaLabel: 'Let the AI read my dashboard', checked: sharing(), onchange: e => { setSharing(e.target.checked); toast(e.target.checked ? 'The AI can read your dashboard' : 'The AI can’t read your dashboard'); } }))] : [])))();
   const aiBox = el('div', { className: 'stack tight' });
   live(() => fill(aiBox, () => {
     const c = conn(), ok = !!c && (online() || canHost() ? ai.ready : pcSeen());
@@ -142,6 +145,9 @@ export function settingsView(root) {
     card('gear', 'Sign-in', 'How you get into your account.', methods),
     card('ask', 'Your AI', 'Connect the one you want. Only your account uses it.', aiBox),
     card('panel', 'Connections', 'Calendar, reminders, weather, Steam, Spotify, smart home and more.', el('button', { type: 'button', className: 'sact', onclick: () => go('connections') }, el('span', { className: 'badge small' }, icon('panel')), el('span', { className: 'grow' }, el('b', { textContent: 'Open connections' }), linkNote), icon('right'))),
+    card('lock', 'Privacy', 'Encrypted on your device. Nothing is sold, tracked or shown ads.', privBox,
+      action('note', 'Privacy notice', 'What’s kept where, and what leaves your device', () => go('privacy')),
+      state.store.mode === 'firebase' && action('close', 'Clear this device', 'Sign out here and remove what this browser kept', clearDevice)),
     card('folder', 'Your data', 'Take it with you or bring it in.', action('note', 'Download as text files', 'Readable by anyone who has the file', exportFiles), action('lock', 'Download encrypted backup', 'Opens only with your passphrase or recovery code', backup), action('plus', 'Import or restore', 'Text files, PLAN.txt or a backup', () => file.click()), file, state.damaged ? el('p', { className: 'error', textContent: `${state.damaged} saved item(s) could not be read and were left untouched.` }) : null),
     el('section', { className: 'scard dangerzone' }, el('div', { className: 'srow' }, el('div', { className: 'grow' }, el('b', { textContent: 'Delete account' }), el('small', { textContent: 'Permanently erases your data and your login, on every device.' })), btn('Delete account', deleteAccount, 'danger')))));
   const update = () => refreshers.forEach(f => f());

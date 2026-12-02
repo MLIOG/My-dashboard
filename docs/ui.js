@@ -16,6 +16,10 @@ export function svg(tag, attrs, ...kids) { const n = document.createElementNS(NS
 export const icon = name => svg('svg', { viewBox: '0 0 24 24', class: 'ic', 'aria-hidden': 'true' }, svg('path', { d: PATHS[name] }));
 export const btn = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, className, onclick: attempt(onclick) });
 export const iconBtn = (name, label, onclick, className = 'plain') => el('button', { type: 'button', className: className + ' iconbtn', ariaLabel: label, title: label, onclick: attempt(onclick) }, icon(name));
+// Some things only work with the dashboard app running on a PC. Shown everywhere except in that app.
+export const APP_URL = 'https://github.com/MLIOG/My-dashboard#desktop-app';
+const inApp = ['localhost', '127.0.0.1'].includes(location.hostname);
+export const appNote = (what = 'This') => (inApp ? null : el('p', { className: 'appnote' }, icon('pc'), el('span', {}, `${what} needs the dashboard app on a Windows PC. `, el('a', { href: APP_URL, target: '_blank', rel: 'noopener noreferrer', textContent: 'Get it on GitHub' }))));
 export const hint = text => el('p', { className: 'hint', textContent: text });
 export const head = (title, ...right) => el('div', { className: 'head' }, el('h1', { textContent: title }), el('div', { className: 'row' }, right));
 export const choose = (label, options, value, onchange) => { const s = el('select', { ariaLabel: label }, options.map(([v, l]) => el('option', { value: v, textContent: l }))); s.value = String(value ?? ''); if (onchange) s.onchange = attempt(() => onchange(s.value)); return s; };
