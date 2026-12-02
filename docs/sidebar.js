@@ -8,9 +8,9 @@ import { folders } from './notes.js';
 import { allLists } from './listdata.js';
 import { palette } from './palette.js';
 
-const PAGES = { home: ['today', 'Today'], week: ['week', 'Week'], plan: ['plan', 'Plan'], board: ['board', 'Priorities'], calendar: ['calendar', 'Calendar'], notes: ['note', 'All notes'], finance: ['finance', 'Finance'], lists: ['lists', 'Collections'], ask: ['ask', 'Ask AI'] };
+const PAGES = { home: ['today', 'Today'], week: ['week', 'Week'], plan: ['plan', 'Plan'], board: ['board', 'Priorities'], calendar: ['calendar', 'Calendar'], notes: ['note', 'All notes'], finance: ['finance', 'Finance'], lists: ['lists', 'Collections'], ask: ['ask', 'Ask AI'], games: ['game', 'Games'], spotify: ['music', 'Spotify'], smart: ['bulb', 'Smart home'] };
 const page = ref => ({ id: uid(), ref }), folder = (name, refs) => ({ id: uid(), folder: name, items: refs.map(page) });
-export const defaultMenu = () => [folder('Planner', ['home', 'week', 'plan', 'board', 'calendar']), folder('Notes', ['notes']), folder('Life', ['finance', 'ask']), folder('Collections', ['list:games', 'list:movies', 'list:series'])];
+export const defaultMenu = () => [folder('Planner', ['home', 'week', 'plan', 'board', 'calendar']), folder('Notes', ['notes']), folder('Life', ['finance', 'ask']), folder('Collections', ['games', 'list:movies', 'list:series'])];
 export const menu = () => settings().menu || [];
 export const saveMenu = m => setSetting({ menu: m });
 const copy = () => JSON.parse(JSON.stringify(menu()));
@@ -18,6 +18,7 @@ const flat = m => m.flatMap(x => (x.folder !== undefined ? x.items : [x]));
 
 // What a menu entry points at. Null when that list no longer exists.
 function resolve(ref) {
+  if (ref === 'list:games') ref = 'games'; // menus from before games had a page
   const [kind, ...rest] = ref.split(':'), key = rest.join(':');
   if (kind === 'list') { const l = allLists().find(x => x.key === key); return l && { ic: 'lists', label: l.name, on: v => v === 'lists' && nav.list === key, open: () => openList(key), count: all('entry').filter(e => e.list === key).length }; }
   if (kind === 'notes' && key) return { ic: 'folder', label: key, on: v => v === 'notes' && nav.folder === key, open: () => openFolder(key), count: all('note').filter(n => n.folder === key).length };
@@ -30,10 +31,10 @@ function resolve(ref) {
 export function addDialog(into = '') {
   const body = el('div', { className: 'stack' }); let where = into;
   function draw() {
-    const m = menu(), used = new Set(flat(m).map(x => x.ref)), fs = m.filter(x => x.folder !== undefined);
+    const m = menu(), used = new Set(flat(m).map(x => (x.ref === 'list:games' ? 'games' : x.ref))), fs = m.filter(x => x.folder !== undefined);
     const tile = (ref, ic, label) => { const b = btn('', async () => {
       const c = copy();
-      if (used.has(ref)) for (const x of [{ items: c }, ...c.filter(y => y.folder !== undefined)]) { const i = x.items.findIndex(y => y.ref === ref); if (i >= 0) x.items.splice(i, 1); } else (c.find(x => x.id === where)?.items || c).push(page(ref));
+      if (used.has(ref)) for (const x of [{ items: c }, ...c.filter(y => y.folder !== undefined)]) { const i = x.items.findIndex(y => y.ref === ref || (ref === 'games' && y.ref === 'list:games')); if (i >= 0) x.items.splice(i, 1); } else (c.find(x => x.id === where)?.items || c).push(page(ref));
       const p = saveMenu(c); draw(); body.querySelector(`[data-ref="${CSS.escape(ref)}"]`)?.focus(); await p;
     }, 'addtile'); b.dataset.ref = ref; b.setAttribute('aria-pressed', used.has(ref)); b.append(icon(ic), el('span', { className: 'grow', textContent: label }), el('small', { textContent: used.has(ref) ? 'Added' : '' })); return b; };
     const part = (name, tiles) => tiles.length > 0 && el('div', { className: 'stack tight' }, el('h3', { textContent: name }), el('div', { className: 'addgrid' }, tiles));

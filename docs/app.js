@@ -18,13 +18,18 @@ import { lists } from './lists.js';
 import { settingsView } from './settings.js';
 import { panel } from './timeline.js';
 import { palette } from './palette.js';
+import { spotifyView, catchReply } from './spotify.js';
+import { smartView } from './smarthome.js';
+import { games } from './games.js';
+import './share.js';
 
 // Refuse to run inside another site's frame.
 if (top !== self) { document.body.textContent = ''; throw new Error('framed'); }
 
+catchReply();
 const $ = id => document.getElementById(id);
-const views = { home, week, plan, board, calendar, notes, finance, lists, ask: askView, tag: tagView, settings: settingsView };
-const NAMES = { home: 'Today', week: 'Week', plan: 'Plan', board: 'Priorities', calendar: 'Calendar', notes: 'Notes', finance: 'Finance', lists: 'Collections', ask: 'Ask', tag: 'Tag', settings: 'Settings' };
+const views = { home, week, plan, board, calendar, notes, finance, lists, ask: askView, tag: tagView, settings: settingsView, spotify: spotifyView, smart: smartView, games };
+const NAMES = { home: 'Today', week: 'Week', plan: 'Plan', board: 'Priorities', calendar: 'Calendar', notes: 'Notes', finance: 'Finance', lists: 'Collections', ask: 'Ask', tag: 'Tag', settings: 'Settings', spotify: 'Spotify', smart: 'Smart home', games: 'Games' };
 const PANEL = ['home', 'plan', 'week'];
 let update = null, side = null, shown = null, day = today();
 const drawer = which => { $('app').classList.toggle('sideopen', which === 'side'); $('app').classList.toggle('panelopen', which === 'panel'); };

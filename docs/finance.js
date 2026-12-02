@@ -2,7 +2,8 @@ import { all, get, save, remove, settings, setSetting } from './core.js';
 import { el, toast, attempt, at, today, nice, validDate, download } from './util.js';
 import { btn, iconBtn, hint, dialog, fill, choose, field } from './ui.js';
 import { nav } from './nav.js';
-import { money, parseAmount, monthTx, monthTotals, shiftMonth } from './money.js';
+import { bankDialog, parseSigned } from './bank.js';
+import { money, parseAmount, monthTx, monthTotals, balanceAt, shiftMonth } from './money.js';
 
 const CATS = ['Groceries', 'Rent', 'Bills', 'Transport', 'Eating out', 'Fun', 'Health', 'Shopping', 'Other'], INC = ['Salary', 'Gift', 'Other'];
 const cats = kind => [...new Set([...(kind === 'income' ? INC : CATS), ...all('tx').filter(t => t.kind === kind).map(t => t.cat)])];
@@ -34,6 +35,13 @@ function editBudgets() {
     await setSetting({ budgets: out }); close();
   }, 'primary')]);
 }
+function editStart() {
+  const i = el('input', { type: 'text', inputMode: 'text', value: ((settings().startBalance || 0) / 100).toFixed(2), ariaLabel: 'Starting balance', autocomplete: 'off', maxLength: 16 });
+  dialog('Starting balance', el('div', { className: 'stack' }, hint('The money you had before your first entry here. It can be negative. If you import older entries later, change this to match.'), i), close => [btn('Cancel', close), btn('Save', async () => {
+    const c = i.value.trim() ? parseSigned(i.value) : 0; if (c === null) throw new Error('Enter an amount like 250.00.');
+    await setSetting({ startBalance: c }); close();
+  }, 'primary')]); i.select();
+}
 const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }; // a leading = can't run as a spreadsheet formula
 export const financeCsv = () => ['Date,Type,Amount,Currency,Category,Note', ...all('tx').sort((a, b) => a.date.localeCompare(b.date)).map(t => [t.date, t.kind === 'income' ? 'Received' : 'Spent', (t.cents / 100).toFixed(2), settings().currency, cell(t.cat), cell(t.note)].join(','))].join('\r\n');
 
@@ -42,7 +50,7 @@ export function finance(root) {
   k.onchange = () => c.kinds(k.value);
   const title = el('h1'), tiles = el('div', { className: 'tiles' }), where = el('section', { className: 'panelcard' }), bills = el('section', { className: 'panelcard' }), trend = el('section', { className: 'panelcard' }), list = el('section');
   const move = x => { nav.month = shiftMonth(nav.month, x); update(); };
-  root.append(el('div', { className: 'head' }, title, el('div', { className: 'row tight' }, btn('Download CSV', () => download(`finance-${today()}.csv`, new Blob(['﻿' + financeCsv()], { type: 'text/csv' })), 'plain'), iconBtn('left', 'Previous month', () => move(-1)), iconBtn('right', 'Next month', () => move(1)))),
+  root.append(el('div', { className: 'head' }, title, el('div', { className: 'row tight' }, btn('Import bank file', () => bankDialog(() => update())), btn('Download CSV', () => download(`finance-${today()}.csv`, new Blob(['﻿' + financeCsv()], { type: 'text/csv' })), 'plain'), iconBtn('left', 'Previous month', () => move(-1)), iconBtn('right', 'Next month', () => move(1)))),
     el('form', { className: 'adder money', onsubmit: attempt(async e => {
       e.preventDefault(); if (!validDate(d.value)) throw new Error('Choose a date.');
       const t = { type: 'tx', cents: need(a), kind: k.value, cat: c.value.trim() || 'Other', date: d.value, note: n.value.trim() };
@@ -51,8 +59,8 @@ export function finance(root) {
   function update() {
     const m = nav.month, s = monthTotals(m), budgets = settings().budgets || {};
     title.textContent = at(m + '-01').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
-    const prev = monthTotals(shiftMonth(m, -1)), diff = s.spent - prev.spent;
-    fill(tiles, () => [['Received', money(s.income)], ['Spent', money(s.spent), prev.count && diff ? `${money(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than last month` : ''], ['Left', money(s.income - s.spent)]].map(([l, v, x]) => el('div', { className: 'tile' }, el('span', { textContent: l }), el('b', { textContent: v }), x && el('small', { textContent: x }))));
+    const prev = monthTotals(shiftMonth(m, -1)), diff = s.spent - prev.spent, net = s.income - s.spent, balance = balanceAt(m);
+    fill(tiles, () => [['Received', money(s.income)], ['Spent', money(s.spent), prev.count && diff ? `${money(Math.abs(diff))} ${diff > 0 ? 'more' : 'less'} than last month` : ''], ['Balance', money(balance), `${net < 0 ? '−' : '+'}${money(Math.abs(net))} this month`]].map(([l, v, x]) => el('div', { className: 'tile' }, el('span', { textContent: l }), el('b', { textContent: v, className: l === 'Balance' && balance < 0 ? 'neg' : '' }), x && el('small', { textContent: x }), l === 'Balance' && btn('Starting balance', editStart, 'plain flush tiny'))));
     fill(where, () => {
       const names = [...new Set([...s.cats.map(x => x.name), ...Object.keys(budgets)])], rows = names.map(x => ({ name: x, spent: s.cats.find(y => y.name === x)?.spent || 0, max: budgets[x] })).sort((x, y) => y.spent - x.spent), top = Math.max(1, ...rows.map(r => Math.max(r.spent, r.max || 0))); // one scale, so bars compare
       return [el('div', { className: 'row between' }, el('h2', { textContent: 'Where it went' }), btn('Budgets', editBudgets, 'plain')), rows.length ? rows.map(r => {

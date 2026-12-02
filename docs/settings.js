@@ -7,16 +7,20 @@ import { menu, saveMenu, defaultMenu, addDialog } from './sidebar.js';
 import { ai, conn, online, canHost, pcSeen, setHosting, statusLine, disconnect } from './ai.js';
 import { connectDialog } from './connect.js';
 import { PROVIDERS } from './providers.js';
+import { spotify, connectSpotify, disconnectSpotify } from './spotify.js';
+import { place, weatherDialog, clearWeather } from './weather.js';
+import { steam, connectSteam, disconnectSteam } from './games.js';
+import { home as smart, connectHome, disconnectHome } from './smarthome.js';
 import { newPass, readPass, signOut, setStay } from './gates.js';
 import { addTask } from './tasks.js';
 import { addNote, freeTitle } from './notes.js';
 import { financeCsv } from './finance.js';
-import { allLists, statusName } from './listdata.js';
+import { withGames, statusName } from './listdata.js';
 
 function exportFiles() {
   const used = new Set(), uniq = n => { let x = n, i = 2; while (used.has(x.toLowerCase())) x = n.replace(/\.txt$/, ` (${i++}).txt`); used.add(x.toLowerCase()); return x; };
   const files = [['PLAN.txt', planText(all('task')) + '\n'], ...all('note').map(n => [uniq(`notes/${n.folder ? fileName(n.folder) + '/' : ''}${fileName(n.title)}.txt`), n.body]), ...all('question').filter(q => q.answer).map(q => [uniq(`questions/${fileName(q.text.split('\n')[0].slice(0, 60))}.txt`), `${q.text}\n\n${q.answer}\n`]),
-    ...['day', 'week'].flatMap(k => all(k).filter(d => d.text).map(d => [uniq(`${k}s/${d.date}.txt`), d.text])), ...allLists().map(l => [l, all('entry').filter(e => e.list === l.key)]).filter(x => x[1].length).map(([l, es]) => [uniq(`collections/${fileName(l.name)}.txt`), es.map(e => `${e.title}${e.year ? ` (${e.year})` : ''}, ${statusName(l, e.status)}${e.rating ? `, ${e.rating}/5` : ''}${e.fav ? ', favourite' : ''}${e.desc ? `\n  ${e.desc.replace(/\n/g, '\n  ')}${e.source ? ` (${e.source.name})` : ''}` : ''}${e.note ? `\n  ${e.note.replace(/\n/g, '\n  ')}` : ''}`).join('\n') + '\n'])];
+    ...['day', 'week'].flatMap(k => all(k).filter(d => d.text).map(d => [uniq(`${k}s/${d.date}.txt`), d.text])), ...withGames().map(l => [l, all('entry').filter(e => e.list === l.key)]).filter(x => x[1].length).map(([l, es]) => [uniq(`collections/${fileName(l.name)}.txt`), es.map(e => `${e.title}${e.year ? ` (${e.year})` : ''}, ${statusName(l, e.status)}${e.rating ? `, ${e.rating}/5` : ''}${e.fav ? ', favourite' : ''}${e.desc ? `\n  ${e.desc.replace(/\n/g, '\n  ')}${e.source ? ` (${e.source.name})` : ''}` : ''}${e.note ? `\n  ${e.note.replace(/\n/g, '\n  ')}` : ''}`).join('\n') + '\n'])];
   if (all('tx').length) files.push(['finance.csv', '﻿' + financeCsv()]);
   download(`dashboard-${today()}.zip`, zip(files));
 }
@@ -95,6 +99,11 @@ export function settingsView(root) {
   };
   drawMethods();
 
+  const linkBox = el('div', { className: 'stack tight' });
+  live(() => fill(linkBox, () => {
+    const line = (name, on, about, open, off) => row(name, on ? 'Connected' : about, el('div', { className: 'row tight' }, btn(on ? 'Change' : 'Connect', open), on && btn('Disconnect', async () => { await off(); toast(name + ' disconnected'); }, 'plain')));
+    return [line('Weather', !!place(), 'Forecast and rain warnings', weatherDialog, clearWeather), line('Spotify', !!spotify(), 'Needs Spotify Premium', connectSpotify, disconnectSpotify), line('Steam', !!steam(), 'Your games and play time', connectSteam, disconnectSteam), line('Smart home', !!smart(), 'Through Home Assistant', connectHome, disconnectHome), row('Share to dashboard', 'On Android: add the dashboard to your home screen, then choose it in any app’s Share menu. What you share waits on the phone, unencrypted, until you unlock.', ''), row('Bank', 'Import a file from your bank in Finance', btn('Open Finance', () => go('finance')))];
+  }))();
   const aiBox = el('div', { className: 'stack tight' });
   live(() => fill(aiBox, () => {
     const c = conn(), ok = !!c && (online() || canHost() ? ai.ready : pcSeen());
@@ -120,6 +129,7 @@ export function settingsView(root) {
       action('note', 'New recovery code', 'The old code stops working', () => passBox('New recovery code', hint('The old code stops working.'), async raw => { const r = await C.withNewRecovery(state.vault, raw); await state.store.updateVault(r.vault); state.vault = r.vault; dialog('Your new recovery code', el('div', { className: 'stack' }, el('p', { className: 'code', textContent: r.recovery }), hint('Save it now. It won’t be shown again.')), close => [btn('I’ve saved it', close, 'primary')]); }))),
     card('gear', 'Sign-in', 'How you get into your account.', methods),
     card('ask', 'Your AI', 'Connect the one you want. Only your account uses it.', aiBox),
+    card('panel', 'Connections', 'Link other things you use. Add their pages with the + in the menu.', linkBox),
     card('folder', 'Your data', 'Take it with you or bring it in.', action('note', 'Download as text files', 'Readable by anyone who has the file', exportFiles), action('lock', 'Download encrypted backup', 'Opens only with your passphrase or recovery code', backup), action('plus', 'Import or restore', 'Text files, PLAN.txt or a backup', () => file.click()), file, state.damaged ? el('p', { className: 'error', textContent: `${state.damaged} saved item(s) could not be read and were left untouched.` }) : null),
     el('section', { className: 'scard dangerzone' }, el('div', { className: 'srow' }, el('div', { className: 'grow' }, el('b', { textContent: 'Delete everything' }), el('small', { textContent: 'Permanently erases all your data on every device.' })), btn('Delete everything', () => { const i = el('input', { type: 'text', ariaLabel: 'Type DELETE', placeholder: 'Type DELETE' }); dialog('Delete everything', el('div', { className: 'stack' }, el('p', { textContent: 'This permanently deletes everything in the dashboard on all your devices.' }), i), close => [btn('Cancel', close), btn('Delete everything', async () => { if (i.value !== 'DELETE') throw new Error('Type DELETE in capitals.'); await state.store.clear(); state.items.clear(); close(); toast('Everything was deleted'); go('home'); }, 'danger')]); }, 'danger')))));
   const update = () => refreshers.forEach(f => f());

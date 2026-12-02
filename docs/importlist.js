@@ -2,7 +2,7 @@
 import { state, all, get, save, remove } from './core.js';
 import { el, toast, attempt } from './util.js';
 import { btn, hint, choose, field } from './ui.js';
-import { allLists } from './listdata.js';
+import { withGames, platformOf } from './listdata.js';
 import { ACCEPT, readFile, fromLines, tidySections, guess } from './listfiles.js';
 import { search, cover } from './lookup.js';
 
@@ -20,15 +20,15 @@ export function importDialog(done) {
     const count = el('p', { className: 'hint', role: 'status' }), add = btn('Import', run, 'primary');
     const rows = found.map(s => {
       const box = el('textarea', { rows: Math.min(8, s.items.length + 1), value: s.items.map(x => x.title).join('\n'), ariaLabel: `Titles in ${s.name}` }), status = el('select', { ariaLabel: 'Status' });
-      const where = choose('Add to', [['', 'Don’t import'], ...allLists().map(l => [l.key, l.name])], guess(s.name), () => { fillStatus(); sum(); });
-      function fillStatus() { const l = allLists().find(x => x.key === where.value), v = status.value || '0'; status.replaceChildren(...(l?.status || []).map((t, i) => el('option', { value: i, textContent: t }))); status.value = v; if (!status.value && l) status.value = '0'; status.disabled = !l; }
+      const where = choose('Add to', [['', 'Don’t import'], ...withGames().map(l => [l.key, l.name])], guess(s.name), () => { fillStatus(); sum(); });
+      function fillStatus() { const l = withGames().find(x => x.key === where.value), v = status.value || '0'; status.replaceChildren(...(l?.status || []).map((t, i) => el('option', { value: i, textContent: t }))); status.value = v; if (!status.value && l) status.value = '0'; status.disabled = !l; }
       fillStatus(); box.oninput = sum;
       const more = new Map(s.items.map(x => [x.title.toLowerCase(), x])), known = s.items.filter(x => x.status !== undefined).length;
       return { s, more, where, status, box, node: el('section', { className: 'stack tight' }, el('h3', { textContent: s.name }), el('div', { className: 'formgrid' }, field('Add to', where), field(known ? `As, for the ${s.items.length - known} without a status` : 'As', status)), s.items.some(x => x.year || x.rating || x.genre) && hint('Keeps the years, ratings and genres found in the file.'), box) };
     });
     function list() {
       const seen = new Set(all('entry').map(e => e.list + '|' + e.title.toLowerCase())), out = []; let skipped = 0;
-      for (const r of rows) if (r.where.value) for (const t of r.box.value.split('\n').map(x => x.trim().slice(0, 150)).filter(Boolean)) { const k = r.where.value + '|' + t.toLowerCase(); if (seen.has(k)) { skipped++; continue; } seen.add(k); const m = r.more.get(t.toLowerCase()) || {}; out.push({ list: r.where.value, title: t, status: m.status ?? (+r.status.value || 0), genre: m.genre || genreOf(r.s.name), rating: m.rating || 0, ...(m.year && { year: m.year }) }); }
+      for (const r of rows) if (r.where.value) for (const t of r.box.value.split('\n').map(x => x.trim().slice(0, 150)).filter(Boolean)) { const k = r.where.value + '|' + t.toLowerCase(); if (seen.has(k)) { skipped++; continue; } seen.add(k); const m = r.more.get(t.toLowerCase()) || {}; out.push({ list: r.where.value, title: t, status: m.status ?? (+r.status.value || 0), genre: m.genre || genreOf(r.s.name), rating: m.rating || 0, ...(r.where.value === 'games' && platformOf(r.s.name) && { platform: platformOf(r.s.name) }), ...(m.year && { year: m.year }) }); }
       return { out, skipped };
     }
     function sum() { const { out, skipped } = list(); count.textContent = `${out.length} to add${skipped ? `, ${skipped} already there` : ''}`; add.textContent = `Import ${out.length}`; add.disabled = !out.length; }
@@ -56,7 +56,7 @@ const digits = s => (s.match(/\d+/g) || []).join();
 export function best(title, found) {
   return found.filter(x => x.fit !== false).map(x => ({ x, n: close(title, x.title) })).filter(o => o.n >= 0.82 && digits(title) === digits(o.x.title)).sort((a, b) => b.n - a.n)[0]?.x || null; // sequels must match their number
 }
-export const missing = key => all('entry').filter(e => e.list === key && !e.cover && !e.desc);
+export const missing = key => all('entry').filter(e => e.list === key && !e.steam && !e.cover && !e.desc);
 export function fillDialog(key) {
   const stop = new AbortController(), bar = el('progress', { max: 1, value: 0 }), line = el('p', { className: 'status', role: 'status' }), left = el('div', { className: 'stack tight' });
   const wait = ms => new Promise((r, no) => { const t = setTimeout(r, ms); stop.signal.addEventListener('abort', () => { clearTimeout(t); no(new DOMException('', 'AbortError')); }); });

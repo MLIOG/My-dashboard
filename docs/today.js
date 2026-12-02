@@ -6,6 +6,8 @@ import { nav, go, openDay, openNote, openConvo, pickDay } from './nav.js';
 import { taskRow, taskAdder, addTask } from './tasks.js';
 import { addNote } from './notes.js';
 import { ask, sharing } from './ai.js';
+import { spotify, player } from './spotify.js';
+import { load as loadWeather, strip, rainChip } from './weather.js';
 
 const hrs = n => `${Math.round(n * 10) / 10}`;
 export function ring(date) {
@@ -34,16 +36,16 @@ export function home(root) {
     btn('Note', async () => { const v = adder.input.value.trim(); if (!v) return adder.input.focus(); adder.input.value = ''; const n = await addNote(v.slice(0, 60), v.length > 60 ? v : ''); toast('Saved as ' + n.title + '.txt', 'Open', () => openNote(n.id)); }),
     btn('Ask AI', async () => { const v = adder.input.value.trim(); if (!v) return adder.input.focus(); const convo = uid(); await ask({ text: v, convo, share: sharing() }); adder.input.value = ''; nav.convo = convo; go('ask'); })]);
   adder.classList.add('capture'); adder.querySelector('.primary').textContent = 'Task';
-  const list = el('div', { className: 'daytasks' }), rings = el('div'), recent = el('div', { className: 'recent' });
+  const list = el('div', { className: 'daytasks' }), rings = el('div'), sky = el('div'), recent = el('div', { className: 'recent' }), music = spotify() && isToday ? player(true) : null;
   root.append(
     el('div', { className: 'daybar' }, el('div', {}, el('b', { textContent: (isToday ? 'Today, ' : '') + at(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) }), btn(`Week ${isoWeek(date)}`, () => go('week'), 'plain weeklink')),
       el('div', { className: 'row tight' }, !isToday && btn('Today', () => pickDay(today())), iconBtn('left', 'Previous day', () => pickDay(shift(date, -1))), iconBtn('right', 'Next day', () => pickDay(shift(date, 1))))),
-    el('h1', { textContent: isToday ? 'Today’s plan' : `Plan for ${at(date).toLocaleDateString(undefined, { weekday: 'long' })}` }), el('div', { className: 'quote' }, doc.node), adder, list, rings, recent);
+    el('h1', { textContent: isToday ? 'Today’s plan' : `Plan for ${at(date).toLocaleDateString(undefined, { weekday: 'long' })}` }), el('div', { className: 'quote' }, doc.node), sky, adder, list, rings, music ? music.node : '', recent);
   function update() {
-    doc.update();
+    doc.update(); sky.replaceChildren(...[strip(date)].filter(Boolean)); sky.hidden = !sky.firstChild;
     fill(list, () => {
       const day = sortTasks(all('task').filter(t => t.due === date)), late = isToday ? sortTasks(all('task').filter(t => !t.done && t.due && t.due < date)) : [];
-      const sect = (name, l, o) => l.length > 0 && el('div', { className: 'dsect' }, el('h3', { textContent: name }), l.map(t => taskRow(t, { noDate: true, subs: true, ...o })));
+      const sect = (name, l, o) => l.length > 0 && el('div', { className: 'dsect' }, el('h3', { textContent: name }), l.map(t => taskRow(t, { noDate: true, subs: true, extra: rainChip, ...o })));
       const timed = day.filter(t => t.time || t.end), rest = day.filter(t => !t.time && !t.end), tags = [...new Set(rest.map(t => tagsOf(t.title)[0]).filter(Boolean))].sort();
       const upcoming = isToday ? sortTasks(all('task').filter(t => !t.done && t.due > date && t.due <= shift(date, 7))).slice(0, 4) : [];
       return [sect('Overdue', late, { noDate: false }), sect('Schedule', timed, { timeFirst: true }), tags.map(g => sect(g[0].toUpperCase() + g.slice(1), rest.filter(t => tagsOf(t.title)[0] === g))), sect('Tasks', rest.filter(t => !tagsOf(t.title).length)), !day.length && !late.length && hint(isToday ? 'Nothing planned today. Add a task above, or click an hour in the timeline.' : 'Nothing planned for this day.'), sect('Coming up', upcoming, { noDate: false, subs: false })];
@@ -54,7 +56,9 @@ export function home(root) {
       return [ns.length > 0 && el('section', {}, el('h3', { textContent: 'Recent notes' }), ns.map(n => btn(n.title + '.txt', () => openNote(n.id), 'plain left item'))), qs.length > 0 && el('section', {}, el('h3', { textContent: 'Recent questions' }), qs.map(q => btn(q.text.slice(0, 70), () => openConvo(q.convo), 'plain left item')))];
     });
   }
-  update(); update.leave = doc.leave;
+  const fresh = () => loadWeather().then(() => { if (root.isConnected) update(); }), timer = setInterval(() => { if (!document.hidden) fresh(); }, 300000);
+  document.addEventListener('weather', update);
+  update(); fresh(); update.leave = () => { doc.leave(); music?.leave(); clearInterval(timer); document.removeEventListener('weather', update); };
   return update;
 }
 export { openDay, nice, parseTask, addTask };

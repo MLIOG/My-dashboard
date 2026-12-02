@@ -1,6 +1,9 @@
 // Runs the dashboard on this PC and passes questions to the local AI (Ollama). No packages needed.
 const http = require('http');
 const fs = require('fs');
+const https = require('https');
+const dns = require('dns');
+const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
 
@@ -69,15 +72,85 @@ async function chat(req, res) {
   res.end();
 }
 
+/* ----- Home Assistant on the home network ----- */
+const HOME_ENTITY = /^(light|switch|fan|media_player|humidifier|input_boolean|scene|script)\.[a-z0-9_]{1,100}$/;
+const home4 = new net.BlockList(), home6 = new net.BlockList();
+for (const [a, n] of [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['127.0.0.0', 8], ['169.254.0.0', 16], ['100.64.0.0', 10]]) home4.addSubnet(a, n, 'ipv4');
+for (const [a, n] of [['fc00::', 7], ['fe80::', 10], ['::1', 128]]) home6.addSubnet(a, n, 'ipv6');
+const atHome = a => (net.isIPv4(a) ? home4.check(a, 'ipv4') : net.isIPv6(a) ? home6.check(a.split('%')[0], 'ipv6') : false);
+// The address is checked at the moment of connecting, so the token is never sent outside the home network.
+const homeLookup = (host, opts, cb) => dns.lookup(host, { ...opts, all: true }, (e, list) => {
+  if (e) return cb(e);
+  const ok = list.filter(x => atHome(x.address)); if (!ok.length || ok.length !== list.length) return cb(Object.assign(new Error('outside'), { code: 'OUTSIDE' }));
+  if (opts.all) cb(null, ok); else cb(null, ok[0].address, ok[0].family);
+});
+function homeRequest(base, token, method, p, body) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(p, base), host = u.hostname.replace(/^\[|\]$/g, '');
+    if (net.isIP(host) && !atHome(host)) return reject(Object.assign(new Error('outside'), { code: 'OUTSIDE' }));
+    const r = (u.protocol === 'https:' ? https : http).request(u, { method, lookup: homeLookup, timeout: 10000, headers: { Authorization: `Bearer ${token}`, ...(body && { 'Content-Type': 'application/json' }) } }, res => {
+      const parts = []; let size = 0; res.on('data', c => { size += c.length; if (size > 2e7) r.destroy(new Error('big')); else parts.push(c); });
+      res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(parts).toString('utf8') })); res.on('error', reject);
+    });
+    r.on('timeout', () => r.destroy(new Error('timeout'))); r.on('error', reject); r.end(body);
+  });
+}
+async function smartHome(req, res) {
+  const { url, token, what, entity } = await readBody(req);
+  let u; try { u = new URL(url); } catch { return json(res, 400, { error: 'That address is not valid.' }); }
+  if (!/^https?:$/.test(u.protocol) || typeof token !== 'string' || !/^[\x21-\x7e]{1,600}$/.test(token) || !['states', 'on', 'off'].includes(what)) return json(res, 400, { error: 'Bad request' });
+  if (what !== 'states' && !HOME_ENTITY.test(entity || '')) return json(res, 400, { error: 'That device can’t be used here.' });
+  try {
+    const r = what === 'states' ? await homeRequest(u.origin, token, 'GET', '/api/states') : await homeRequest(u.origin, token, 'POST', `/api/services/${entity.split('.')[0]}/turn_${what}`, JSON.stringify({ entity_id: entity }));
+    if (r.status === 401 || r.status === 403) return json(res, 502, { error: 'Home Assistant did not accept the token.' });
+    if (r.status !== 200 && r.status !== 201) return json(res, 502, { error: 'Home Assistant could not do that.' });
+    if (what !== 'states') return json(res, 200, {});
+    const list = JSON.parse(r.text); if (!Array.isArray(list)) throw new Error('not home assistant');
+    json(res, 200, list.filter(s => HOME_ENTITY.test(s?.entity_id || '')).map(s => ({ id: s.entity_id, name: String(s.attributes?.friendly_name || s.entity_id).slice(0, 100), state: String(s.state).slice(0, 50) })));
+  } catch (e) {
+    json(res, 502, { error: e.code === 'OUTSIDE' ? 'Only a Home Assistant on your home network can be used.' : ['ENOTFOUND', 'EAI_AGAIN'].includes(e.code) ? 'That address was not found on your network. Try its IP address.' : e instanceof SyntaxError || e.message === 'not home assistant' ? 'That address is not Home Assistant.' : 'Could not reach Home Assistant. Check that it’s on.' });
+  }
+}
+
+/* ----- Steam: the key only ever goes to Steam ----- */
+async function steamCall(key, p) {
+  const r = await fetch('https://api.steampowered.com/' + p, { headers: { 'x-webapi-key': key }, redirect: 'error', signal: AbortSignal.timeout(20000) });
+  if (r.status === 401 || r.status === 403) throw Object.assign(new Error('Steam did not accept the key.'), { own: true });
+  if (r.status === 429) throw Object.assign(new Error('Steam is busy. Try again later.'), { own: true });
+  if (!r.ok) throw Object.assign(new Error('Steam could not do that right now.'), { own: true });
+  return (await r.json()).response || {};
+}
+async function steam(req, res) {
+  const { key, who, what } = await readBody(req);
+  if (!/^[0-9a-f]{32}$/i.test(key || '') || typeof who !== 'string' || who.length > 200) return json(res, 400, { error: 'Bad request' });
+  try {
+    const m = who.trim().match(/^(?:https?:\/\/)?(?:www\.)?steamcommunity\.com\/(id|profiles)\/([\w-]{2,64})\/?/i), name = m ? m[2] : who.trim();
+    if (what === 'id') {
+      if (/^7656119\d{10}$/.test(name)) return json(res, 200, { steamid: name });
+      if (!/^[\w-]{2,64}$/.test(name)) return json(res, 400, { error: 'Enter your Steam profile link, or the 17-digit Steam ID.' });
+      const d = await steamCall(key, 'ISteamUser/ResolveVanityURL/v1/?' + new URLSearchParams({ vanityurl: name }));
+      return /^7656119\d{10}$/.test(d.steamid || '') ? json(res, 200, { steamid: d.steamid }) : json(res, 422, { error: 'That Steam profile was not found. Use the link from your profile page.' });
+    }
+    if (what !== 'games' || !/^7656119\d{10}$/.test(name)) return json(res, 400, { error: 'Bad request' });
+    const d = await steamCall(key, 'IPlayerService/GetOwnedGames/v1/?' + new URLSearchParams({ steamid: name, include_appinfo: 'true', include_played_free_games: 'true' }));
+    if (!Array.isArray(d.games)) return json(res, 502, { error: 'Steam shared no games. Set Game details to Public in your Steam privacy settings, then try again.' });
+    json(res, 200, { games: d.games.filter(g => Number.isInteger(g.appid)).map(g => [g.appid, String(g.name || g.appid).slice(0, 150), g.playtime_forever | 0, g.playtime_2weeks | 0, g.rtime_last_played | 0]) });
+  } catch (e) { json(res, 502, { error: e.own ? e.message : 'Could not reach Steam. Check the internet connection.' }); }
+}
+
 const hosts = [`localhost:${PORT}`, `127.0.0.1:${PORT}`];
 const server = http.createServer(async (req, res) => {
   try {
     // Only this computer's own page may use the AI, so other websites can't.
     if (!hosts.includes(req.headers.host)) return json(res, 403, { error: 'Forbidden' });
     const p = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-    if (p.startsWith('/ai/')) {
+    // Spotify only allows 127.0.0.1 as a return address; send its reply on to the usual page.
+    if (p === '/spotify' && req.method === 'GET') { const q = new URL(req.url, 'http://localhost').searchParams, keep = new URLSearchParams(); for (const k of ['code', 'state', 'error']) if (q.has(k)) keep.set(k, q.get(k)); res.writeHead(302, { Location: `http://localhost:${PORT}/?${keep}`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); return res.end(); }
+    if (p.startsWith('/ai/') || p === '/home' || p === '/steam') {
       const { origin } = req.headers, site = req.headers['sec-fetch-site'];
       if ((origin && origin !== `http://${req.headers.host}`) || (site && site !== 'same-origin')) return json(res, 403, { error: 'Forbidden' });
+      if (p === '/steam' && req.method === 'POST' && /^application\/json/.test(req.headers['content-type'] || '')) return await steam(req, res);
+      if (p === '/home' && req.method === 'POST' && /^application\/json/.test(req.headers['content-type'] || '')) return await smartHome(req, res);
       if (p === '/ai/status' && req.method === 'GET') { try { return json(res, 200, { model: await pickModel() }); } catch (e) { return json(res, 200, { error: e.message }); } }
       if (p === '/ai/chat' && req.method === 'POST' && /^application\/json/.test(req.headers['content-type'] || '')) return await chat(req, res);
       return json(res, 404, { error: 'Not found' });

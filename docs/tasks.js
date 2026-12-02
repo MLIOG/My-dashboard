@@ -60,6 +60,7 @@ export function taskRow(t, opts = {}) {
     el('div', { className: 'grow' }, el('button', { type: 'button', className: 'plain left taskname', onclick: () => editTask(get(t.id) || t) },
       el('span', { className: 'tt' }, opts.timeFirst && timeText(t) && el('span', { className: 'time', textContent: timeText(t) + ' ' }), titleNodes(t.title)), meta && el('small', { textContent: meta })),
     opts.subs && subs.length > 0 && el('div', { className: 'sublist' }, subs.map((s, i) => el('label', { className: 'check' + (s.done ? ' off' : '') }, el('input', { type: 'checkbox', checked: s.done, onchange: attempt(e => { const now = get(t.id); if (now) return save({ ...now, subs: now.subs.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)) }); }) }), el('span', { textContent: s.t }))))),
+    opts.extra?.(t),
     t.prio && el('span', { className: 'prio ' + t.prio, textContent: PRIOS[t.prio] }));
 }
 export function taskAdder(defaultDue, placeholder = 'Add a task, like: call the bank friday 14:00', extra = []) {

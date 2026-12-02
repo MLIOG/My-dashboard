@@ -1,5 +1,5 @@
 // Turns a file into groups of titles. Everything is read on this device.
-import { allLists } from './listdata.js';
+import { withGames } from './listdata.js';
 
 export const ACCEPT = '.docx,.odt,.rtf,.txt,.md,.csv,.tsv,.xlsx,.ods,.html,.htm,.json,.xml';
 const LIMIT = 8e6;
@@ -62,8 +62,8 @@ export function fromLines(lines) {
 }
 
 /* ----- tables: a title column, or one column per list ----- */
-const KINDS = [['movies', /movie|film|cartoon|ταιν/i], ['series', /anime|series|\bshows?\b|\btv\b|σειρ/i], ['games', /game|παιχν/i]];
-const kindOf = s => KINDS.find(k => k[1].test(s || ''))?.[0] || allLists().find(l => l.name.toLowerCase() === (s || '').trim().toLowerCase())?.key || null;
+const KINDS = [['movies', /movie|film|cartoon|ταιν/i], ['series', /anime|series|\bshows?\b|\btv\b|σειρ/i], ['games', /game|steam|xbox|play ?station|nintendo|παιχν/i]];
+const kindOf = s => KINDS.find(k => k[1].test(s || ''))?.[0] || withGames().find(l => l.name.toLowerCase() === (s || '').trim().toLowerCase())?.key || null;
 export const guess = name => kindOf(name) || 'movies';
 const statusOf = s => { s = (s || '').trim(); return !s ? undefined : /plan|want|watchlist|backlog|to.?(do|watch|play|read)|wish|not|^no$|^false$/i.test(s) ? 0 : /watching|playing|reading|current|progress/i.test(s) ? 1 : /complete|watched|finish|done|seen|played|read|^(yes|x|true|✓|✔)$/i.test(s) ? 2 : undefined; };
 export function fromRows(rows, name) {
@@ -86,7 +86,7 @@ export function fromRows(rows, name) {
     const key = type >= 0 && r[type] ? r[type] : name; (out[key] ??= { name: key, items: [] }).items.push(x);
   });
   const known = Object.values(out), merged = {}; // "movie" and "tvMovie" belong together
-  for (const s of known) { const k = kindOf(s.name.replace(/([a-z])([A-Z])/g, '$1 $2')), id = k || s.name; if (merged[id]) merged[id].items.push(...s.items); else merged[id] = { ...s, name: k && known.length > 1 ? allLists().find(l => l.key === k).name : s.name }; }
+  for (const s of known) { const k = kindOf(s.name.replace(/([a-z])([A-Z])/g, '$1 $2')), id = k || s.name; if (merged[id]) merged[id].items.push(...s.items); else merged[id] = { ...s, name: k && known.length > 1 ? withGames().find(l => l.key === k).name : s.name }; }
   return Object.values(merged);
 }
 function csv(text, forced) {
@@ -114,19 +114,20 @@ async function odt(buf) {
   const walk = (n, item) => { for (const e of n.children) { if (e.localName === 'h') lines.push('# ' + e.textContent); else if (e.localName === 'p') lines.push((item ? '- ' : '') + e.textContent); else if (e.localName === 'table') out.push(...fromRows(tags(e, 'table-row').map(r => [...r.children].map(c => c.textContent)), attr(e, 'name') || 'Table')); else walk(e, item || e.localName === 'list-item'); } };
   walk(body, false); return [...fromLines(lines.filter(l => l.replace(/^[-#]\s*/, '').trim())), ...out];
 }
-async function xlsx(buf) {
+const fromSheets = l => l.flatMap(s => fromRows(s.rows, s.name));
+async function xlsxSheets(buf) {
   const f = await unzip(buf, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(n));
   const str = f['xl/sharedStrings.xml'] ? tags(xml(f['xl/sharedStrings.xml']), 'si').map(s => tags(s, 't').map(t => t.textContent).join('')) : [];
   const rel = Object.fromEntries(tags(xml(f['xl/_rels/workbook.xml.rels']), 'Relationship').map(r => [attr(r, 'Id'), attr(r, 'Target').replace(/^\/?(xl\/)?/, 'xl/')]));
-  return tags(xml(f['xl/workbook.xml']), 'sheet').filter(s => f[rel[attr(s, 'id')]]).flatMap(s => fromRows(tags(xml(f[rel[attr(s, 'id')]]), 'row').map(r => {
+  return tags(xml(f['xl/workbook.xml']), 'sheet').filter(s => f[rel[attr(s, 'id')]]).map(s => ({ name: attr(s, 'name') || 'Sheet', rows: tags(xml(f[rel[attr(s, 'id')]]), 'row').map(r => {
     const row = [];
     for (const c of tags(r, 'c')) { let i = 0; for (const ch of (attr(c, 'r') || '').match(/^[A-Z]{1,3}/)?.[0] || '') i = i * 26 + ch.charCodeAt(0) - 64; const v = tags(c, 'v')[0]?.textContent ?? '', k = attr(c, 't'); row[(i || row.length + 1) - 1] = k === 's' ? str[+v] : k === 'inlineStr' ? tags(c, 't').map(t => t.textContent).join('') : k === 'b' ? (v === '1' ? 'yes' : 'no') : v; }
     return Array.from(row, c => c ?? '');
-  }), attr(s, 'name') || 'Sheet'));
+  }) }));
 }
-async function ods(buf) {
+async function odsSheets(buf, exact) {
   const d = xml((await unzip(buf, n => n === 'content.xml'))['content.xml']);
-  return tags(d, 'table').flatMap(t => fromRows(tags(t, 'table-row').map(r => { const row = []; for (const c of r.children) { const n = Math.min(50, +attr(c, 'number-columns-repeated') || 1), x = tags(c, 'p').map(p => p.textContent).join(' '); for (let i = 0; i < n; i++) row.push(x); } return row; }), attr(t, 'name') || 'Sheet'));
+  return tags(d, 'table').map(t => ({ name: attr(t, 'name') || 'Sheet', rows: tags(t, 'table-row').map(r => { const row = []; for (const c of r.children) { const n = Math.min(50, +attr(c, 'number-columns-repeated') || 1), x = (exact && (attr(c, 'date-value')?.slice(0, 10) || attr(c, 'value'))) || tags(c, 'p').map(p => p.textContent).join(' '); for (let i = 0; i < n; i++) row.push(x); } return row; }) }));
 }
 function rtf(text) {
   const out = [], stack = []; let skip = false, i = 0, uc = 1;
@@ -177,6 +178,20 @@ function anyXml(text) {
   }
   return out;
 }
+// Rows and cells, for bank files. The sheet with the most rows is used.
+export async function readTable(file) {
+  const ext = (file.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+  if (file.size > 1e7) throw new Error('That file is too big.');
+  if (!['csv', 'tsv', 'txt', 'xlsx', 'ods'].includes(ext)) throw new Error('Choose a CSV or spreadsheet (.xlsx or .ods) from your bank.');
+  let rows; const raw = ext === 'xlsx' || ext === 'ods';
+  try {
+    const buf = await file.arrayBuffer();
+    if (raw) rows = (ext === 'xlsx' ? await xlsxSheets(buf) : await odsSheets(buf, true)).map(s => s.rows).sort((a, b) => b.length - a.length)[0] || [];
+    else { const t = decode(buf).replace(/^\ufeff/, '').replace(/^sep=.\r?\n/i, ''), lines = t.split(/\r?\n/).filter(l => l.trim()), n = c => lines.slice(0, 60).map(l => l.split(c).length).sort((a, b) => b - a)[Math.floor(Math.min(60, lines.length) / 2)] || 0; rows = csv(t, [';', '\t', ','].sort((a, b) => n(b) - n(a))[0]); }
+  } catch (e) { throw /^(That|Choose)/.test(e.message) ? e : unreadable(); }
+  if (rows.length > 20000) throw new Error('That file has too many lines. Choose a shorter period at your bank.');
+  return { rows: rows.map(r => r.map(c => String(c ?? '').trim())), raw };
+}
 export async function readFile(file) {
   const ext = (file.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
   if (file.size > 1e7) throw new Error('That file is too big.');
@@ -185,7 +200,7 @@ export async function readFile(file) {
   const name = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '); let out;
   try {
     const buf = await file.arrayBuffer();
-    if (ext === 'docx') out = await docx(buf); else if (ext === 'odt') out = await odt(buf); else if (ext === 'xlsx') out = await xlsx(buf); else if (ext === 'ods') out = await ods(buf);
+    if (ext === 'docx') out = await docx(buf); else if (ext === 'odt') out = await odt(buf); else if (ext === 'xlsx') out = fromSheets(await xlsxSheets(buf)); else if (ext === 'ods') out = fromSheets(await odsSheets(buf));
     else {
       const t = decode(buf).replace(/^﻿/, '');
       if (t.length > LIMIT) throw new Error('That file is too big.');

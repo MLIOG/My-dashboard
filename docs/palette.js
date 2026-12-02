@@ -5,8 +5,9 @@ import { icon } from './ui.js';
 import { go, openNote, openConvo, openList, openDay, openTag, nav } from './nav.js';
 import { editTask, addTask, allTags } from './tasks.js';
 import { addNote } from './notes.js';
-import { allLists } from './listdata.js';
+import { withGames } from './listdata.js';
 import { today } from './util.js';
+import { library } from './games.js';
 
 export function palette() {
   if (!state.key || state.screenLocked || document.querySelector('dialog')) return;
@@ -15,11 +16,11 @@ export function palette() {
   const run = fn => attempt(async () => { d.close(); await fn(); });
   function draw() {
     const s = input.value.trim(), q = s.toLowerCase(), has = t => (t || '').toLowerCase().includes(q), out = [];
-    const jump = [['Today', 'today', () => openDay(today())], ['Week', 'week', () => go('week')], ['Plan', 'plan', () => go('plan')], ['Priorities', 'board', () => go('board')], ['Calendar', 'calendar', () => go('calendar')], ['Notes', 'note', () => { nav.folder = null; go('notes'); }], ['Finance', 'finance', () => go('finance')], ['Collections', 'lists', () => go('lists')], ['Ask', 'ask', () => go('ask')], ['Settings', 'gear', () => go('settings')], ['Lock', 'lock', () => lock()]];
+    const jump = [['Today', 'today', () => openDay(today())], ['Week', 'week', () => go('week')], ['Plan', 'plan', () => go('plan')], ['Priorities', 'board', () => go('board')], ['Calendar', 'calendar', () => go('calendar')], ['Notes', 'note', () => { nav.folder = null; go('notes'); }], ['Finance', 'finance', () => go('finance')], ['Collections', 'lists', () => go('lists')], ['Games', 'game', () => go('games')], ['Ask', 'ask', () => go('ask')], ['Spotify', 'music', () => go('spotify')], ['Smart home', 'bulb', () => go('smart')], ['Settings', 'gear', () => go('settings')], ['Lock', 'lock', () => lock()]];
     if (s) {
       out.push(['plus', `Add task: ${s}`, '', async () => { const t = await addTask(parseTask(s)); toast('Added to plan' + (t.due ? ', ' + nice(t.due) : '')); }], ['note', `New note: ${s}`, '', async () => openNote((await addNote(s.slice(0, 60))).id)]);
       const found = [...all('note').filter(n => has(n.title + '\n' + n.body)).map(n => ['note', n.title + '.txt', n.folder, () => openNote(n.id)]), ...all('task').filter(t => has(t.title)).map(t => ['plan', t.title, t.done ? 'Done' : t.due ? nice(t.due) : '', () => editTask(t)]), ...all('day').filter(x => has(x.text)).map(x => ['today', x.text.slice(0, 70), nice(x.date), () => openDay(x.date)]), ...all('week').filter(x => has(x.text)).map(x => ['week', x.text.slice(0, 70), 'Week of ' + nice(x.date), () => { nav.date = x.date; go('week'); }]),
-        ...all('entry').filter(e => has(e.title)).map(e => ['lists', e.title, allLists().find(l => l.key === e.list)?.name, () => openList(e.list)]), ...all('tx').filter(t => has(t.note + ' ' + t.cat)).map(t => ['finance', t.note || t.cat, nice(t.date), () => { nav.month = t.date.slice(0, 7); go('finance'); }]), ...all('question').filter(x => has(x.text + '\n' + x.answer)).map(x => ['ask', x.text.slice(0, 80), '', () => openConvo(x.convo)]), ...allTags().filter(t => has('#' + t[0])).map(t => ['tag', '#' + t[0], '', () => openTag(t[0])])];
+        ...all('entry').filter(e => has(e.title)).map(e => ['lists', e.title, withGames().find(l => l.key === e.list)?.name, () => openList(e.list)]), ...library().filter(g => has(g.name)).slice(0, 8).map(g => ['game', g.name, 'Steam', () => go('games')]), ...all('tx').filter(t => has(t.note + ' ' + t.cat)).map(t => ['finance', t.note || t.cat, nice(t.date), () => { nav.month = t.date.slice(0, 7); go('finance'); }]), ...all('question').filter(x => has(x.text + '\n' + x.answer)).map(x => ['ask', x.text.slice(0, 80), '', () => openConvo(x.convo)]), ...allTags().filter(t => has('#' + t[0])).map(t => ['tag', '#' + t[0], '', () => openTag(t[0])])];
       out.unshift(...jump.filter(j => j[0].toLowerCase().startsWith(q)).map(j => [j[1], j[0], 'Go to', j[2]]), ...found.slice(0, 40));
     } else out.push(...jump.map(j => [j[1], j[0], '', j[2]]));
     i = Math.min(i, out.length - 1);

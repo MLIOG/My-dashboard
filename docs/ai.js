@@ -2,8 +2,8 @@
 // one at home answers from an open page there, an online one from the device that asked.
 import { state, bus, emit, all, get, save, pref, uid, changed } from './core.js';
 import { today, shift, at, sortTasks, PRIOS } from './util.js';
-import { monthTotals, money } from './money.js';
-import { allLists, statusName } from './listdata.js';
+import { monthTotals, balanceAt, money } from './money.js';
+import { withGames, statusName } from './listdata.js';
 import { PROVIDERS, isOnline, listModels, chat } from './providers.js';
 
 const NOTES_LIMIT = 8000, TASKS_LIMIT = 3000, CHAT_LIMIT = 6000;
@@ -53,8 +53,10 @@ export function buildMessages(q) {
     if (list.length > TASKS_LIMIT) list = list.slice(0, TASKS_LIMIT) + '\n(more tasks left out)';
     parts.push(`<notes>\n${pickNotes(q.text, q.links || []) || '(none yet)'}\n</notes>`, `<plan>\nUnfinished tasks:\n${list || '(empty)'}\n</plan>`);
     const m = monthTotals(t.slice(0, 7));
-    if (m.count) parts.push(`<finances month="${t.slice(0, 7)}">\nIncome ${money(m.income)}, spent ${money(m.spent)}, left ${money(m.income - m.spent)}. Spent by category: ${m.cats.slice(0, 12).map(c => `${c.name} ${money(c.spent)}`).join(', ') || 'none'}\n</finances>`);
-    const lists = allLists().map(l => [l, all('entry').filter(e => e.list === l.key)]).filter(x => x[1].length).map(([l, es]) => `${l.name}: ${es.sort((a, b) => (b.rating || 0) - (a.rating || 0)).map(e => `${e.title} (${statusName(l, e.status)}${e.rating ? `, ${e.rating}/5` : ''})`).join('; ')}`).join('\n').slice(0, 2500);
+    if (m.count || balanceAt(t.slice(0, 7))) parts.push(`<finances month="${t.slice(0, 7)}">\nIncome ${money(m.income)}, spent ${money(m.spent)}, this month's difference ${money(m.income - m.spent)}. Total balance, carried over from all months: ${money(balanceAt(t.slice(0, 7)))}. Spent by category: ${m.cats.slice(0, 12).map(c => `${c.name} ${money(c.spent)}`).join(', ') || 'none'}\n</finances>`);
+    const lists = withGames().map(l => [l, all('entry').filter(e => e.list === l.key)]).filter(x => x[1].length).map(([l, es]) => `${l.name}: ${es.sort((a, b) => (b.rating || 0) - (a.rating || 0)).map(e => `${e.title} (${statusName(l, e.status)}${e.rating ? `, ${e.rating}/5` : ''})`).join('; ')}`).join('\n').slice(0, 2500);
+    const played = (get('steamlib')?.games || []).filter(g => g[2] > 0).sort((a, b) => b[2] - a[2]).slice(0, 20).map(g => `${g[1]} (${Math.round(g[2] / 60)} h)`).join('; ');
+    if (played) parts.push(`<steam>\nMost played: ${played}\n</steam>`);
     if (lists) parts.push(`<collections>\n${lists}\n</collections>`);
   } else {
     const only = (q.links || []).map(get).filter(x => x?.type === 'note'); // just the note they asked about

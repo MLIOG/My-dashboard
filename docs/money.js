@@ -16,4 +16,6 @@ export function monthTotals(m) {
   for (const t of list) if (t.kind === 'income') income += t.cents; else { spent += t.cents; by[t.cat || 'Other'] = (by[t.cat || 'Other'] || 0) + t.cents; }
   return { income, spent, count: list.length, cats: Object.entries(by).map(([name, c]) => ({ name, spent: c })).sort((a, b) => b.spent - a.spent) };
 }
+// Everything received minus everything spent, up to the end of a month, on top of the starting balance.
+export const balanceAt = m => all('tx').reduce((s, t) => (t.date.slice(0, 7) <= m ? s + (t.kind === 'income' ? t.cents : -t.cents) : s), settings().startBalance || 0);
 export const shiftMonth = (m, n) => { const d = new Date(+m.slice(0, 4), +m.slice(5) - 1 + n, 1, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
