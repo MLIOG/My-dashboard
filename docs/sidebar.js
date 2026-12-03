@@ -8,7 +8,7 @@ import { folders } from './notes.js';
 import { allLists } from './listdata.js';
 import { palette } from './palette.js';
 
-const PAGES = { home: ['today', 'Today'], week: ['week', 'Week'], plan: ['plan', 'Plan'], board: ['board', 'Priorities'], calendar: ['calendar', 'Calendar'], notes: ['note', 'All notes'], finance: ['finance', 'Finance'], lists: ['lists', 'Collections'], ask: ['ask', 'Ask AI'], games: ['game', 'Games'], pc: ['pc', 'My PC'], connections: ['panel', 'Connections'], spotify: ['music', 'Spotify'], smart: ['bulb', 'Smart home'] };
+const PAGES = { home: ['today', 'Today'], week: ['week', 'Week'], plan: ['plan', 'Plan'], board: ['board', 'Urgency'], animals: ['paw', 'Animals'], animallogs: ['clock', 'Animal logs'], calendar: ['calendar', 'Calendar'], notes: ['note', 'All notes'], finance: ['finance', 'Finance'], lists: ['lists', 'Collections'], ask: ['ask', 'Ask AI'], games: ['game', 'Games'], pc: ['pc', 'My PC'], connections: ['panel', 'Connections'], spotify: ['music', 'Spotify'], smart: ['bulb', 'Smart home'] };
 const page = ref => ({ id: uid(), ref }), folder = (name, refs) => ({ id: uid(), folder: name, items: refs.map(page) });
 export const defaultMenu = () => [folder('Planner', ['home', 'week', 'plan', 'board', 'calendar']), folder('Notes', ['notes']), folder('Life', ['finance', 'ask']), folder('Collections', ['games', 'list:movies', 'list:series'])];
 export const menu = () => settings().menu || [];

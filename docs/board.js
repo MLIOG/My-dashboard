@@ -4,12 +4,12 @@ import { el, attempt, today, shift, nice, sortTasks, weekStartOf, parseTask, PRI
 import { btn, hint, head, choose, fill } from './ui.js';
 import { editTask, addTask, setDone, titleNodes, STAGES } from './tasks.js';
 
-const WHY = { must: 'Things fail without it.', should: 'High value, but there is a workaround.', could: 'Nice to have, once the rest is safe.', wont: 'Not this time.', '': 'Drag these into a column, or open one to set its priority.' };
+const WHY = { must: 'Do these first.', should: 'Soon, after the urgent ones.', could: 'When there’s time.', wont: 'No hurry.', '': 'Drag these into a column, or open one to set its urgency.' };
 let scope = 'all', showDone = false;
 export function board(root) {
   const cols = el('div', { className: 'board' });
   const done = el('input', { type: 'checkbox', checked: showDone, onchange: () => { showDone = done.checked; update(); } });
-  root.append(head('Priorities', choose('Which tasks', [['all', 'All tasks'], ['week', 'This week'], ['today', 'Today and overdue']], scope, v => { scope = v; update(); }), el('label', { className: 'check' }, done, el('span', { textContent: 'Show done' }))), cols);
+  root.append(head('Urgency', choose('Which tasks', [['all', 'All tasks'], ['week', 'This week'], ['today', 'Today and overdue']], scope, v => { scope = v; update(); }), el('label', { className: 'check' }, done, el('span', { textContent: 'Show done' }))), cols);
   function inScope(t) {
     if (t.done && !showDone) return false;
     if (scope === 'all') return true;
@@ -19,7 +19,7 @@ export function board(root) {
   function card(t) {
     const c = el('div', { className: 'card2' + (t.done ? ' done' : ''), draggable: true },
       el('div', { className: 'row nowrap top' }, el('input', { type: 'checkbox', checked: t.done, ariaLabel: 'Done: ' + t.title, onchange: attempt(e => setDone(get(t.id), e.target.checked)) }), el('button', { type: 'button', className: 'plain left taskname', onclick: () => editTask(get(t.id) || t) }, el('span', { className: 'tt' }, titleNodes(t.title)))),
-      el('div', { className: 'chips' }, el('span', { className: 'stage ' + (t.done ? 'done' : t.stage || 'backlog'), textContent: t.done ? 'Done' : STAGES[t.stage] || STAGES.backlog }), t.effort && el('span', { className: 'stage', textContent: 'Effort ' + t.effort }), t.due && el('span', { className: 'stage' + (!t.done && t.due < today() ? ' late' : ''), textContent: nice(t.due) })));
+      el('div', { className: 'chips' }, el('span', { className: 'stage ' + (t.done ? 'done' : t.stage || 'backlog'), textContent: t.done ? 'Done' : STAGES[t.stage] || STAGES.backlog }), t.due && el('span', { className: 'stage' + (!t.done && t.due < today() ? ' late' : ''), textContent: nice(t.due) })));
     c.ondragstart = e => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; c.classList.add('drag'); };
     c.ondragend = () => c.classList.remove('drag');
     return c;

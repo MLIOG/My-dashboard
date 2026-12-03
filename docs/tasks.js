@@ -18,13 +18,15 @@ export async function setDone(t, done) {
 }
 export async function deleteTask(t) { const old = get(t.id); await remove(t.id); if (old) toast('Task deleted', 'Undo', attempt(() => save(old))); }
 
-export function editTask(t) {
+export function editTask(t, onAdded) {
   const isNew = !t.id;
   const title = el('textarea', { value: t.title || '', rows: 2, ariaLabel: 'Task', placeholder: 'What needs doing? #tag to group it' });
   const due = el('input', { type: 'date', value: t.due || '' }), time = el('input', { type: 'time', value: t.time || '' }), end = el('input', { type: 'time', value: t.end || '' });
   const repeat = choose('Repeat', [['', 'Does not repeat'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month']], t.repeat || '');
-  const prio = choose('Priority', [['', 'Unsorted'], ...Object.entries(PRIOS)], t.prio || ''), stage = choose('Stage', Object.entries(STAGES), t.stage || 'backlog');
-  const effort = choose('Effort', [['', 'Not set'], ...[1, 2, 3, 4, 5].map(n => [n, `${n}${n === 1 ? ', small' : n === 5 ? ', large' : ''}`])], t.effort || '');
+  let urgency = t.prio || '';
+  const prio = el('div', { className: 'urow', role: 'group', ariaLabel: 'Urgency' }), drawUrgency = () => prio.replaceChildren(...[['', 'None'], ...Object.entries(PRIOS)].map(([k, l]) => { const b = el('button', { type: 'button', className: 'uopt labelled u-' + (k || 'none'), onclick: () => { urgency = k; drawUrgency(); } }, el('span', { textContent: l })); b.setAttribute('aria-pressed', String(k === urgency)); return b; }));
+  drawUrgency();
+  const stage = choose('Stage', Object.entries(STAGES), t.stage || 'backlog');
   let subs = (t.subs || []).map(s => ({ ...s }));
   const subBox = el('div', { className: 'subs' });
   function drawSubs() {
@@ -35,14 +37,14 @@ export function editTask(t) {
   }
   drawSubs();
   const linked = t.id ? all('question').filter(q => q.links?.includes(t.id)) : [];
-  const body = el('div', { className: 'stack' }, title, el('div', { className: 'formgrid' }, field('Date', due), field('Repeat', repeat), field('From', time), field('To', end), field('Priority', prio), field('Stage', stage), field('Effort', effort)), el('h3', { textContent: 'Steps' }), subBox,
+  const body = el('div', { className: 'stack' }, title, field('Urgency', prio), el('div', { className: 'formgrid' }, field('Date', due), field('Repeat', repeat), field('From', time), field('To', end), field('Stage', stage)), el('h3', { textContent: 'Steps' }), subBox,
     linked.length > 0 && el('div', {}, el('h3', { textContent: 'Linked questions' }), linked.map(q => btn(q.text.slice(0, 80), () => { document.querySelector('dialog')?.close(); openConvo(q.convo); }, 'plain left'))));
   const d = dialog(isNew ? 'New task' : 'Edit task', body, close => [!isNew && btn('Delete', async () => { await deleteTask(t); close(); }, 'danger'), btn('Cancel', close), btn(isNew ? 'Add' : 'Save', async () => {
     if (!title.value.trim()) throw new Error('Give the task a name.');
     if (end.value && time.value && end.value <= time.value) throw new Error('The end time must be after the start time.');
     subBox.pending();
-    const v = { title: title.value.trim().slice(0, 500), due: due.value || (time.value || end.value ? today() : null), time: time.value || null, end: end.value || null, repeat: repeat.value || null, prio: prio.value || null, stage: stage.value, effort: +effort.value || null, subs };
-    if (isNew) await addTask(v);
+    const v = { title: title.value.trim().slice(0, 500), due: due.value || (time.value || end.value ? today() : null), time: time.value || null, end: end.value || null, repeat: repeat.value || null, prio: urgency || null, stage: stage.value, subs };
+    if (isNew) { await addTask(v); onAdded?.(); }
     else { if (!get(t.id)) throw new Error('This task was deleted on another device.'); await save({ ...get(t.id), ...v, day: v.due === t.due ? t.day || null : null }); }
     close();
   }, 'primary')].filter(Boolean));
@@ -70,7 +72,7 @@ export function taskAdder(defaultDue, placeholder = 'Add a task, like: call the 
     if (defaultDue && (!t.due || ((t.time || t.end) && t.due === today() && !/\b(today|tonight)\b/i.test(input.value) && !input.value.includes(today())))) t.due = defaultDue();
     return t;
   };
-  const f = el('form', { className: 'adder', onsubmit: attempt(async e => { e.preventDefault(); if (!input.value.trim()) return; const t = read(); input.value = ''; await addTask(t); }) }, input, el('button', { className: 'primary', textContent: 'Add' }), extra);
+  const f = el('form', { className: 'adder', onsubmit: attempt(async e => { e.preventDefault(); if (!input.value.trim()) return; editTask(read(), () => { input.value = ''; input.dispatchEvent(new Event('input')); }); }) }, input, el('button', { className: 'primary', textContent: 'Add' }), extra);
   f.input = input; return f;
 }
 export function groups() {

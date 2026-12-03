@@ -2,7 +2,7 @@
 import { emit } from './core.js';
 import { today } from './util.js';
 
-export const nav = { date: today(), note: null, folder: null, convo: null, about: null, tag: null, list: 'movies', month: today().slice(0, 7) };
+export const nav = { date: today(), note: null, folder: null, convo: null, about: null, tag: null, list: 'movies', animal: null, month: today().slice(0, 7) };
 export const here = () => location.hash.slice(1) || 'home';
 export function go(view) { if (here() === view) emit('reload'); else location.hash = view; }
 export function openDay(date) { nav.date = date; go('home'); }

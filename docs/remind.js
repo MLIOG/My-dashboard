@@ -4,6 +4,7 @@ import { el, attempt, toast, today, mins, hhmm } from './util.js';
 import { btn, hint, dialog, field, choose } from './ui.js';
 import { onPC } from './ai.js';
 import { onDay } from './gcal.js';
+import { dueCare } from './animals.js';
 
 export const reminders = () => { const r = settings().remind; return r?.topic ? r : null; };
 const randomTopic = () => 'dash-' + [...crypto.getRandomValues(new Uint8Array(18))].map(b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
@@ -27,8 +28,8 @@ async function check() {
     }
     if (r.events) for (const e of onDay(t).filter(e => e[2] && e[1] === t)) soon(mins(e[2]), `e|${e[0]}|${t}|${e[2]}`, r.names ? e[0] : 'Calendar event', `${r.names ? 'Starts' : 'An event starts'} at ${e[2]}.`);
     if (r.morning && min >= mins(r.morning) && min < mins(r.morning) + 60 && !sent['m|' + t]) {
-      const list = all('task').filter(x => !x.done && x.due && x.due <= t), late = list.filter(x => x.due < t).length, ev = r.events ? onDay(t).length : 0;
-      if (list.length || ev) out.push(['m|' + t, 'Your day', [list.length && `${list.length} task${list.length > 1 ? 's' : ''} for today${late ? `, ${late} overdue` : ''}`, ev && `${ev} event${ev > 1 ? 's' : ''}`].filter(Boolean).join(' and ') + '.' + (r.names && list.length ? ' ' + list.slice(0, 5).map(x => x.title).join(', ') : '')]);
+      const list = all('task').filter(x => !x.done && x.due && x.due <= t), late = list.filter(x => x.due < t).length, ev = r.events ? onDay(t).length : 0, care = dueCare().length;
+      if (list.length || ev || care) out.push(['m|' + t, 'Your day', [list.length && `${list.length} task${list.length > 1 ? 's' : ''} for today${late ? `, ${late} overdue` : ''}`, ev && `${ev} event${ev > 1 ? 's' : ''}`, care && `${care} animal care job${care > 1 ? 's' : ''}`].filter(Boolean).join(' and ') + '.' + (r.names && list.length ? ' ' + list.slice(0, 5).map(x => x.title).join(', ') : '')]);
       else sent['m|' + t] = Date.now();
     }
     if (!out.length) return;

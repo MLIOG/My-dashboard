@@ -34,11 +34,13 @@ export const nice = s => {
 };
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const ALIAS = { mon: 1, tue: 2, tues: 2, thu: 4, thur: 4, thurs: 4, fri: 5 };
-export const PRIOS = { must: 'Must', should: 'Should', could: 'Could', wont: 'Won’t' };
+export const PRIOS = { must: 'Urgent', should: 'High', could: 'Medium', wont: 'Low' };
+const WORD = { urgent: 'must', high: 'should', medium: 'could', low: 'wont' };
+const prioOf = w => WORD[w.toLowerCase()] || w.toLowerCase();
 const clock = t => t.padStart(5, '0');
 export function parseTask(raw) {
   let title = raw.trim(), due = null, time = null, end = null, prio = null, m;
-  if ((m = title.match(/(?:^|\s)!(must|should|could|wont)(?=\s|$)/i))) { prio = m[1].toLowerCase(); title = title.replace(m[0], ' ').replace(/\s+/g, ' ').trim(); }
+  if ((m = title.match(/(?:^|\s)!(must|should|could|wont|urgent|high|medium|low)(?=\s|$)/i))) { prio = prioOf(m[1]); title = title.replace(m[0], ' ').replace(/\s+/g, ' ').trim(); }
   let tail = ''; // tags at the end don't hide the date
   while ((m = title.match(/^(.+?)(\s+#\p{L}[\p{L}\p{N}_-]*)$/u))) { title = m[1]; tail = m[2] + tail; }
   const takeTime = () => {
@@ -90,13 +92,13 @@ export function nextRepeat(task) {
 /* ----- PLAN.txt ----- */
 export const sortTasks = list => [...list].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || (a.time || a.end || '99').localeCompare(b.time || b.end || '99') || a.created - b.created);
 export const planText = tasks => [...sortTasks(tasks.filter(t => !t.done)), ...sortTasks(tasks.filter(t => t.done))]
-  .map(t => `[${t.done ? 'x' : ' '}] ${t.title}${t.due ? ` @${t.due}${t.time || t.end ? ' ' + (t.time || '') + (t.end ? '-' + t.end : '') : ''}` : ''}${t.prio ? ' !' + t.prio : ''}${t.repeat ? ' *' + t.repeat : ''}`).join('\n');
+  .map(t => `[${t.done ? 'x' : ' '}] ${t.title}${t.due ? ` @${t.due}${t.time || t.end ? ' ' + (t.time || '') + (t.end ? '-' + t.end : '') : ''}` : ''}${t.prio ? ' !' + { must: 'urgent', should: 'high', could: 'medium', wont: 'low' }[t.prio] : ''}${t.repeat ? ' *' + t.repeat : ''}`).join('\n');
 export function parsePlan(text) {
   return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(line => {
     const m = line.match(/^(?:[-*]\s*)?(?:\[( |x|X)?\]\s*)?(.*)$/);
     let rest = m[2], repeat = null, due = null, time = null, end = null, prio = null, x;
     if ((x = rest.match(/\s\*(daily|weekly|monthly)$/i))) { repeat = x[1].toLowerCase(); rest = rest.slice(0, x.index); }
-    if ((x = rest.match(/\s!(must|should|could|wont)$/i))) { prio = x[1].toLowerCase(); rest = rest.slice(0, x.index); }
+    if ((x = rest.match(/\s!(must|should|could|wont|urgent|high|medium|low)$/i))) { prio = prioOf(x[1]); rest = rest.slice(0, x.index); }
     if ((x = rest.match(/\s@(\d{4}-\d{2}-\d{2})(?:\s+(\d{1,2}:\d{2})?(?:-(\d{1,2}:\d{2}))?)?$/)) && validDate(x[1]) && (!x[2] || validTime(x[2])) && (!x[3] || validTime(x[3]))) { due = x[1]; time = x[2] ? clock(x[2]) : null; end = x[3] && (!time || clock(x[3]) > time) ? clock(x[3]) : null; rest = rest.slice(0, x.index); }
     return { title: rest.trim().slice(0, 500), due, time, end, prio, repeat, done: /x/i.test(m[1] || '') };
   }).filter(t => t.title);
