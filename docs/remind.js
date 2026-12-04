@@ -17,14 +17,14 @@ const plainTitle = s => s.replace(/(?:^|\s)#\S+/g, '').trim();
 /* ----- what to send, and when ----- */
 export function plan(r = reminders(), now = Date.now()) {
   if (!r) return [];
-  const out = [], t = today(), end = shift(t, DAYS), lead = (r.lead ?? 10) * 60000, names = !!r.names;
+  const out = [], t = today(), end = shift(t, DAYS), lead = (r.lead ?? 10) * 60000, names = !!r.names, day = lead >= 864e5 ? 'tomorrow ' : '';
   const add = (key, at, title, body) => { if (at > now + 20000 && at < now + (DAYS + 1) * 864e5) out.push({ key, at, title: title.slice(0, 100) || 'Dashboard', body: body.slice(0, 300) }); };
   for (const x of all('task')) {
     if (x.done || !x.due || x.due < t || x.due > end) continue;
-    if (x.time) add(`t|${x.id}|${x.due}|${x.time}`, when(x.due, x.time) - lead, names ? plainTitle(x.title) : 'Task starting', `${names ? 'Starts' : 'A task starts'} at ${x.time}${x.end ? ', until ' + x.end : ''}.`);
-    else if (x.end) add(`t|${x.id}|${x.due}|e${x.end}`, when(x.due, x.end) - lead, names ? plainTitle(x.title) : 'Task due', `${names ? 'Due' : 'A task is due'} by ${x.end}.`);
+    if (x.time) add(`t|${x.id}|${x.due}|${x.time}`, when(x.due, x.time) - lead, names ? plainTitle(x.title) : 'Task starting', `${names ? 'Starts' : 'A task starts'} ${day}at ${x.time}${x.end ? ', until ' + x.end : ''}.`);
+    else if (x.end) add(`t|${x.id}|${x.due}|e${x.end}`, when(x.due, x.end) - lead, names ? plainTitle(x.title) : 'Task due', `${names ? 'Due' : 'A task is due'} ${day}by ${x.end}.`);
   }
-  if (r.events) for (let i = 0; i <= DAYS; i++) { const d = shift(t, i); for (const e of onDay(d).filter(e => e[2] && e[1] === d)) add(`e|${e[0]}|${d}|${e[2]}`, when(d, e[2]) - lead, names ? e[0] : 'Calendar event', `${names ? 'Starts' : 'An event starts'} at ${e[2]}.`); }
+  if (r.events) for (let i = 0; i <= DAYS; i++) { const d = shift(t, i); for (const e of onDay(d).filter(e => e[2] && e[1] === d)) add(`e|${e[0]}|${d}|${e[2]}`, when(d, e[2]) - lead, names ? e[0] : 'Calendar event', `${names ? 'Starts' : 'An event starts'} ${day}at ${e[2]}.`); }
   if (r.morning) for (let i = 0; i < 7; i++) {
     const d = shift(t, i), list = all('task').filter(x => !x.done && x.due && x.due <= d), late = list.filter(x => x.due < d).length, ev = r.events ? onDay(d).length : 0, care = (careDays(d, d)[d] || []).length;
     if (!list.length && !ev && !care) continue;
@@ -106,7 +106,7 @@ async function sendTest() {
 /* ----- the settings window ----- */
 export function remindDialog() {
   const r = reminders() || { lead: 10, morning: '08:00', names: false, events: true };
-  const lead = choose('Remind me', [['0', 'At the time'], ['5', '5 minutes before'], ['10', '10 minutes before'], ['30', '30 minutes before'], ['60', '1 hour before']], r.lead ?? 10), morning = el('input', { type: 'time', value: r.morning || '', ariaLabel: 'Morning summary' }), names = el('input', { type: 'checkbox', checked: !!r.names }), ev = el('input', { type: 'checkbox', checked: r.events !== false });
+  const lead = choose('Remind me', [['0', 'At the time'], ['5', '5 minutes before'], ['10', '10 minutes before'], ['30', '30 minutes before'], ['60', '1 hour before'], ['1440', '1 day before']], r.lead ?? 10), morning = el('input', { type: 'time', value: r.morning || '', ariaLabel: 'Morning summary' }), names = el('input', { type: 'checkbox', checked: !!r.names }), ev = el('input', { type: 'checkbox', checked: r.events !== false });
   const here = el('div', { className: 'stack tight' }), devices = el('div', { className: 'stack tight' });
   const drawHere = () => {
     const blocked = supported() && Notification.permission === 'denied';
