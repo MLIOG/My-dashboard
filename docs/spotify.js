@@ -81,6 +81,33 @@ async function api(method, path, body, again) {
   throw new Error(r.status === 404 ? 'That device isn’t available any more.' : 'Spotify could not do that.');
 }
 
+/* ----- for the AI: play something by name ----- */
+async function onDevice(method, path, body) {
+  try { return await api(method, path, body); } catch (e) {
+    if (!/Choose a device/.test(e.message)) throw e;
+    const d = (await api('GET', '/me/player/devices'))?.devices?.find(x => !x.is_restricted); // nothing playing: use the first device that's on
+    if (!d) throw new Error('Open Spotify on a phone, PC or speaker first.');
+    return api(method, path + (path.includes('?') ? '&' : '?') + 'device_id=' + encodeURIComponent(d.id), body);
+  }
+}
+export async function playSearch(query, type) {
+  if (!spotify()) throw new Error('Spotify isn’t connected.');
+  if (!query) throw new Error('Say what to play.');
+  const kind = ['track', 'album', 'artist', 'playlist'].includes(type) ? type : 'track';
+  let pick = null;
+  if (kind === 'playlist') { const d = await api('GET', '/me/playlists?limit=50'); pick = (d?.items || []).find(p => p?.name?.toLowerCase().includes(query.toLowerCase())); } // your own first
+  if (!pick) { const d = await api('GET', `/search?type=${kind}&limit=1&q=${encodeURIComponent(query)}`); pick = d?.[kind + 's']?.items?.find(Boolean); }
+  if (!pick?.uri) throw new Error(`Spotify found nothing for “${query}”.`);
+  await onDevice('PUT', '/me/player/play', kind === 'track' ? { uris: [pick.uri] } : { context_uri: pick.uri });
+  return `Playing ${pick.name}${pick.artists?.[0]?.name ? ' by ' + pick.artists[0].name : ''}`;
+}
+export async function musicCommand(cmd) {
+  if (!spotify()) throw new Error('Spotify isn’t connected.');
+  const C = { pause: ['PUT', '/me/player/pause', 'Paused'], resume: ['PUT', '/me/player/play', 'Playing'], play: ['PUT', '/me/player/play', 'Playing'], next: ['POST', '/me/player/next', 'Next song'], previous: ['POST', '/me/player/previous', 'Previous song'] }[cmd];
+  if (!C) throw new Error('Spotify can’t do that.');
+  await onDevice(C[0], C[1]); return C[2];
+}
+
 /* ----- the player ----- */
 const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const art = (images, size) => { const i = (images || []).filter(x => /^https:\/\/[a-z0-9.-]+\.(scdn\.co|spotifycdn\.com)\//.test(x.url || '')); const u = (i.filter(x => !x.width || x.width >= size).at(-1) || i[0])?.url; return u ? el('img', { className: 'art', src: u, alt: '', referrerPolicy: 'no-referrer', loading: 'lazy' }) : el('span', { className: 'art blank' }, icon('music')); };

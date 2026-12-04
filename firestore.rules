@@ -24,6 +24,29 @@ service cloud.firestore {
           && request.resource.data.ct is string && request.resource.data.ct.size() < 900000
           && request.resource.data.at == request.time;
       }
+      // Notifications. Not encrypted, so they hold only what a notification shows.
+      // A device that turned notifications on: its delivery address.
+      match /push/{device} {
+        allow read, delete: if owner();
+        allow create, update: if owner()
+          && request.resource.data.keys().hasOnly(['token', 'name', 'at'])
+          && request.resource.data.token is string && request.resource.data.token.size() < 4096
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60
+          && request.resource.data.at == request.time;
+      }
+      // A planned reminder: when to send it and the text to show. Deleted once sent.
+      match /reminders/{id} {
+        allow read, delete: if owner();
+        allow create, update: if owner()
+          && request.resource.data.keys().hasAll(['at', 'title', 'body'])
+          && request.resource.data.keys().hasOnly(['at', 'title', 'body', 'tag'])
+          && request.resource.data.at is timestamp
+          && request.resource.data.at > request.time - duration.value(10, 'm')
+          && request.resource.data.at < request.time + duration.value(40, 'd')
+          && request.resource.data.title is string && request.resource.data.title.size() <= 100
+          && request.resource.data.body is string && request.resource.data.body.size() <= 300
+          && (!('tag' in request.resource.data) || (request.resource.data.tag is string && request.resource.data.tag.size() <= 100));
+      }
     }
   }
 }

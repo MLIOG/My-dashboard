@@ -8,7 +8,7 @@ import { folders } from './notes.js';
 import { allLists } from './listdata.js';
 import { palette } from './palette.js';
 
-const PAGES = { home: ['today', 'Today'], week: ['week', 'Week'], plan: ['plan', 'Plan'], board: ['board', 'Urgency'], animals: ['paw', 'Animals'], animallogs: ['clock', 'Animal logs'], calendar: ['calendar', 'Calendar'], notes: ['note', 'All notes'], finance: ['finance', 'Finance'], lists: ['lists', 'Collections'], ask: ['ask', 'Ask AI'], games: ['game', 'Games'], pc: ['pc', 'My PC'], connections: ['panel', 'Connections'], spotify: ['music', 'Spotify'], smart: ['bulb', 'Smart home'] };
+const PAGES = { home: ['today', 'Home'], week: ['week', 'Week'], plan: ['plan', 'Plan'], board: ['board', 'Urgency'], animals: ['paw', 'Animals'], animallogs: ['clock', 'Animal logs'], calendar: ['calendar', 'Calendar'], notes: ['note', 'All notes'], finance: ['finance', 'Finance'], lists: ['lists', 'Collections'], ask: ['ask', 'Ask AI'], games: ['game', 'Games'], pc: ['pc', 'My PC'], connections: ['panel', 'Connections'], spotify: ['music', 'Spotify'], smart: ['bulb', 'Smart home'] };
 const page = ref => ({ id: uid(), ref }), folder = (name, refs) => ({ id: uid(), folder: name, items: refs.map(page) });
 export const defaultMenu = () => [folder('Planner', ['home', 'week', 'plan', 'board', 'calendar']), folder('Notes', ['notes']), folder('Life', ['finance', 'ask']), folder('Collections', ['games', 'list:movies', 'list:series'])];
 export const menu = () => settings().menu || [];
@@ -52,7 +52,7 @@ export function addDialog(into = '') {
 /* ----- right-click and long-press ----- */
 let popup = null, mutedUntil = 0;
 function closePopup() { popup?.remove(); popup = null; }
-function openPopup(x, y, entries, from) {
+export function openPopup(x, y, entries, from) {
   closePopup();
   popup = el('div', { className: 'popup', role: 'menu' }, entries.filter(Boolean).map(([label, fn, cls]) => el('button', { type: 'button', role: 'menuitem', className: cls || '', textContent: label, onclick: attempt(async () => { closePopup(); await fn(); }) })));
   popup.onkeydown = e => {
@@ -69,7 +69,7 @@ addEventListener('pointerdown', e => { if (popup && !popup.contains(e.target)) c
 addEventListener('blur', closePopup); addEventListener('resize', closePopup);
 // The click that ends a long press must not also open the page.
 addEventListener('click', e => { if (Date.now() < mutedUntil && !popup?.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } }, true);
-function pressable(node, entries) {
+export function pressable(node, entries) {
   let timer, x0, y0;
   node.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(timer); if (popup && Date.now() < mutedUntil) return; const r = node.getBoundingClientRect(); openPopup(e.clientX || r.left + 20, e.clientY || r.bottom, entries(), node); });
   node.addEventListener('pointerdown', e => {

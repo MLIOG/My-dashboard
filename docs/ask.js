@@ -7,6 +7,7 @@ import { addNote } from './notes.js';
 import { ask, stop, retry, live, conn, online, sharing, setSharing, statusLine, waitLine, moved, pcSeen } from './ai.js';
 import { connectDialog } from './connect.js';
 import { PROVIDERS } from './providers.js';
+import { DO, actionsOf, confirmAct, skipAct } from './actions.js';
 
 function linkDialog(q) {
   const search = el('input', { type: 'search', placeholder: 'Search notes and tasks', ariaLabel: 'Search' }), list = el('div', { className: 'picklist' });
@@ -20,8 +21,8 @@ function linkDialog(q) {
   dialog('Link to', el('div', { className: 'stack' }, search, list), close => [btn('Done', close, 'primary')]);
 }
 const link = async (q, ids, more = {}) => { const now = get(q.id); if (now) await save({ ...now, ...more, links: [...(now.links || []), ...ids] }); };
-function answer(q) {
-  const body = el('div', { className: 'a' }), text = live.has(q.id) ? live.get(q.id) : q.answer, clean = (text || '').replace(PLAN, '').trim(), acts = el('div', { className: 'acts' });
+export function answer(q) {
+  const body = el('div', { className: 'a' }), text = live.has(q.id) ? live.get(q.id) : q.answer, clean = (text || '').replace(PLAN, '').replace(DO, '').trim(), acts = el('div', { className: 'acts' });
   if (clean) markdown(body, clean);
   if (live.has(q.id) || q.status === 'answering') { if (!clean) body.append(hint('Thinking. The first answer can take a few minutes while the AI loads.')); acts.append(btn('Stop', () => stop(q.id), 'plain')); }
   else if (q.status === 'pending') {
@@ -31,6 +32,9 @@ function answer(q) {
   } else {
     if (q.status === 'error') body.append(el('p', { className: 'error', textContent: q.error || 'Something went wrong.' }));
     if (q.status === 'stopped') body.append(hint('Stopped.'));
+    const did = q.acts || [];
+    if (did.length) body.append(el('ul', { className: 'didlist' }, did.map((x, i) => el('li', { className: x.ok ? 'ok' : x.ok === false ? 'bad' : 'wait' }, el('span', { textContent: x.text }), x.tap && btn('Do it', () => confirmAct(q, i), 'primary'), x.tap && btn('Skip', () => skipAct(q, i), 'plain')))));
+    else if (q.status === 'done' && actionsOf(text).length) body.append(hint('The device you asked on carries out what was asked, while the answer is new.'));
     const tasks = offered(text);
     if (tasks.length) body.append(el('div', { className: 'offer' }, el('ul', {}, tasks.map(t => el('li', {}, t.title, ' ', el('small', { textContent: t.due ? nice(t.due) + (t.time ? ' ' + t.time : '') : '' })))),
       el('button', { type: 'button', className: 'primary', disabled: !!q.added, textContent: q.added ? 'Added to plan' : `Add ${tasks.length} task${tasks.length > 1 ? 's' : ''} to plan`, onclick: attempt(async e => { e.target.disabled = true; const ids = []; for (const t of tasks) ids.push((await addTask(t)).id); await link(q, ids, { added: true }); }) })));

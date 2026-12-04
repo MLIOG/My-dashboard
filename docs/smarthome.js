@@ -77,6 +77,23 @@ async function turn(entity, what) {
     bus.dispatchEvent(new Event('home'));
   }, 500);
 }
+const STOP = new Set(['the', 'in', 'on', 'of', 'my', 'a', 'an', 'to', 'at', 'and', 'light', 'lights', 'lamp']);
+export async function switchByName(name, what) {
+  const h = home(); if (!h) throw new Error('Smart home isn’t connected.');
+  const list = h.devices || [], n = name.toLowerCase().trim();
+  let d = list.find(x => x.name.toLowerCase() === n || x.id === n);
+  if (!d) {
+    const words = n.split(/[^\p{L}\p{N}]+/u).filter(w => w && !STOP.has(w)), lightish = /\b(light|lights|lamp)\b/.test(n);
+    const scored = list.map(x => [x, words.filter(w => x.name.toLowerCase().includes(w)).length + (lightish && domain(x.id) === 'light' ? 0.5 : 0)]).filter(s => s[1] >= 1 || (!words.length && s[1] > 0));
+    const best = Math.max(0, ...scored.map(s => s[1])), top = scored.filter(s => s[1] === best);
+    if (!top.length) throw new Error(`There’s no device called “${name}”.`);
+    if (top.length > 1) throw new Error(`More than one device matches “${name}”: ${top.slice(0, 4).map(s => s[0].name).join(', ')}. Say which.`);
+    d = top[0][0];
+  }
+  if (!direct(h) && !pcThere()) throw new Error('Your PC isn’t connected, so the smart home can’t be switched.');
+  await turn(d.id, oneWay(d.id) ? 'on' : what);
+  return oneWay(d.id) ? `Ran ${d.name}` : `Turned ${what} ${d.name}`;
+}
 export function smartView(root) {
   if (!home()) {
     root.append(head('Smart home'), hint('Turn your lights, plugs and more on and off.'), el('div', {}, btn('Connect Home Assistant', connectHome, 'primary')));

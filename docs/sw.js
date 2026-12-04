@@ -1,6 +1,6 @@
 // Keeps the app's own files so it opens offline. Never caches data or logins.
-const CACHE = 'dashboard-23';
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'core.js', 'crypto.js', 'util.js', 'ui.js', 'sidebar.js', 'nav.js', 'tasks.js', 'today.js', 'timeline.js', 'week.js', 'board.js', 'notes.js', 'calendar.js', 'ask.js', 'money.js', 'finance.js', 'listdata.js', 'lists.js', 'lookup.js', 'importlist.js', 'listfiles.js', 'remember.js', 'games.js', 'pc.js', 'animals.js', 'urgency.js', 'connections.js', 'privacy.js', 'media.js', 'ics.js', 'gcal.js', 'remind.js', 'weather.js', 'bank.js', 'share.js', 'spotify.js', 'smarthome.js', 'settings.js', 'palette.js', 'gates.js', 'ai.js', 'providers.js', 'connect.js', 'config.js', 'store-local.js', 'store-firebase.js', 'manifest.webmanifest', 'icon-192.png'];
+const CACHE = 'dashboard-26';
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'core.js', 'crypto.js', 'util.js', 'ui.js', 'sidebar.js', 'nav.js', 'tasks.js', 'today.js', 'timeline.js', 'week.js', 'board.js', 'notes.js', 'calendar.js', 'ask.js', 'money.js', 'finance.js', 'listdata.js', 'lists.js', 'lookup.js', 'importlist.js', 'listfiles.js', 'remember.js', 'games.js', 'pc.js', 'animals.js', 'actions.js', 'urgency.js', 'connections.js', 'privacy.js', 'media.js', 'ics.js', 'gcal.js', 'remind.js', 'weather.js', 'bank.js', 'share.js', 'spotify.js', 'smarthome.js', 'settings.js', 'palette.js', 'gates.js', 'ai.js', 'providers.js', 'connect.js', 'config.js', 'store-local.js', 'store-firebase.js', 'manifest.webmanifest', 'icon-192.png'];
 const SDK = ['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/12.12.0/firebase-${n}.js`);
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll([...FILES, ...SDK])).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('dashboard-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
@@ -15,6 +15,16 @@ async function keepShared(request) {
   } catch { /* nothing to keep */ }
   return Response.redirect(self.registration.scope + '#shared', 303);
 }
+// A notification sent by Firebase. Only the text it carries is shown; nothing else is read or stored.
+self.addEventListener('push', e => {
+  let d = {}; try { const j = e.data ? e.data.json() : {}; d = j.data || j; } catch { /* not ours, show a plain one */ }
+  const text = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  e.waitUntil(self.registration.showNotification(text(d.title, 100) || 'Dashboard', { body: text(d.body, 300), tag: text(d.tag, 100) || undefined, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: self.registration.scope } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => { const open = list.find(c => c.url.startsWith(self.registration.scope)); return open ? open.focus() : self.clients.openWindow(self.registration.scope); }));
+});
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method === 'POST' && u.href === self.registration.scope + 'share') return e.respondWith(keepShared(e.request));

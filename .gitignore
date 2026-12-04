@@ -4,3 +4,7 @@ data/
 dashboard-backup-*
 dashboard-*.zip
 node_modules/
+
+# Firebase tools
+.firebase/
+firebase-debug.log

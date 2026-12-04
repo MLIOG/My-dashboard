@@ -17,7 +17,7 @@ import { home as smart, connectHome, disconnectHome } from './smarthome.js';
 const GROUPS = () => [
   ['Plans and time', [
     ['calendar', 'Calendar', 'Google, Outlook or iCloud events on your days', feeds().length > 0, calendarDialog, disconnectCalendars, null, true],
-    ['bell', 'Phone reminders', 'A notification when a task is due, through ntfy', !!reminders(), remindDialog, () => setSetting({ remind: null })],
+    ['bell', 'Notifications', 'On your phone or PC when a task is due, even when the dashboard is closed', !!reminders(), remindDialog, () => setSetting({ remind: null })],
     ['cloudsun', 'Weather', 'The forecast, and rain warnings for outdoor plans', !!place(), weatherDialog, clearWeather]]],
   ['Films, series and games', [
     ['game', 'Steam', 'Your games and play time', !!steam(), connectSteam, disconnectSteam, null, true],

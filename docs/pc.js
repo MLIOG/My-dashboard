@@ -11,10 +11,10 @@ export const ACTIONS = {
   screenoff: ['moon', 'Screen off'], lock: ['lock', 'Lock'], sleep: ['moon', 'Sleep'],
   shutdown: ['power', 'Shut down in 1 minute'], cancel: ['close', 'Cancel shut down']
 };
-const ASK = { sleep: 'Put your PC to sleep? Open programs stay as they are.', shutdown: 'Shut down your PC in 1 minute? Anything unsaved there may be lost. You can cancel within that minute.' };
+export const ASK = { sleep: 'Put your PC to sleep? Open programs stay as they are.', shutdown: 'Shut down your PC in 1 minute? Anything unsaved there may be lost. You can cancel within that minute.' };
 const LIFE = 45000;
 export const allowed = () => onPC && pref.get('pcControl', false); // off until turned on, on the PC itself
-const there = () => Date.now() - (get('pcstate')?.updated || 0) < 420000 && get('pcstate')?.on;
+export const there = () => Date.now() - (get('pcstate')?.updated || 0) < 420000 && get('pcstate')?.on;
 
 async function run(action) {
   let r; try { r = await fetch('/pc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }) }); } catch { throw new Error('The dashboard program isn’t running. Start it again.'); }
@@ -28,7 +28,13 @@ async function serve() {
   if (Date.now() - beat > 180000 || (get('pcstate')?.on ?? null) !== allowed()) { beat = Date.now(); save({ id: 'pcstate', type: 'pcstate', on: allowed() }).catch(() => {}); }
   for (const c of all('pccmd').sort((a, b) => a.created - b.created)) {
     await remove(c.id);
-    if (allowed() && ACTIONS[c.action] && Math.abs(Date.now() - c.created) < LIFE) await run(c.action).catch(() => {}); // an old request is never carried out later
+    // An old request is never carried out later. Either way the phone is told what happened.
+    let error = '';
+    if (!allowed()) error = 'Phone control is turned off on your PC.';
+    else if (!ACTIONS[c.action]) error = 'Your PC doesn’t know that action. Update the dashboard app there.';
+    else if (Math.abs(Date.now() - c.created) >= LIFE) error = 'That request was too old, so it was skipped.';
+    else try { await run(c.action); } catch (e) { error = e.message; }
+    await save({ id: 'pcresult', type: 'pcresult', cmd: c.id, error }).catch(() => {});
   }
 }
 let serving = Promise.resolve();
@@ -41,12 +47,21 @@ bus.addEventListener('gate', () => {
 export async function setAllowed(on) { pref.set('pcControl', on); beat = 0; await serve(); }
 
 /* ----- the page ----- */
-async function send(action) {
-  if (onPC) { if (!allowed()) throw new Error('Turn on phone control in Settings first.'); await run(action); return toast(`${ACTIONS[action][1]}: done`); }
-  if (!there()) throw new Error('Your PC isn’t connected. Open and unlock the dashboard there, with phone control turned on.');
+export async function send(action, quiet) {
+  const name = ACTIONS[action][1], out = (ok, m) => { if (!ok && quiet) throw new Error(m); if (!quiet) toast(m); return m; };
+  if (onPC) { if (!allowed()) return out(false, 'Turn on phone control in Settings first.'); try { await run(action); } catch (e) { return out(false, e.message); } return out(true, `${name}: done`); }
+  if (!there()) return out(false, 'Your PC isn’t connected. Open and unlock the dashboard there, with phone control turned on.');
   const c = await save({ type: 'pccmd', action });
   const end = Date.now() + LIFE;
-  await new Promise(done => { const t = setInterval(async () => { if (!get(c.id)) { clearInterval(t); toast(`${ACTIONS[action][1]}: sent`); return done(); } if (Date.now() > end || !state.key) { clearInterval(t); await remove(c.id).catch(() => {}); toast('Your PC didn’t answer, so nothing happened.'); done(); } }, 400); });
+  const [ok, m] = await new Promise(done => {
+    const t = setInterval(async () => {
+      const r = get('pcresult');
+      if (r?.cmd === c.id) { clearInterval(t); return done(r.error ? [false, `Your PC couldn’t do that. ${r.error}`] : [true, `${name}: done`]); }
+      if (!get(c.id) && Date.now() > end - LIFE + 8000) { clearInterval(t); return done([true, `${name}: sent. Your PC didn’t say whether it worked, so update the dashboard app there.`]); }
+      if (Date.now() > end || !state.key) { clearInterval(t); await remove(c.id).catch(() => {}); done([false, 'Your PC didn’t answer, so nothing happened.']); }
+    }, 400);
+  });
+  return out(ok, m);
 }
 export function pcView(root) {
   const note = el('p', { className: 'hint', role: 'status' }), grid = el('div', { className: 'pcgrid' });

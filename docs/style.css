@@ -239,3 +239,17 @@ progress{width:100%;height:10px;accent-color:var(--mark)}
 .udot.tinted,.uopt.tinted{background:var(--ac)}.tinted.animalcard,.tinted.ahero,.tinted.logcard{border-left:5px solid var(--ac)!important}
 .chip.feedchip{background:color-mix(in srgb,var(--ac) 30%,transparent);box-shadow:inset 3px 0 var(--ac)}
 .uopt.custom{position:relative;overflow:hidden;cursor:pointer;background:conic-gradient(#d23f31,#d4a61c,#3a9356,#2f7fd1,#7a52c7,#d14d8f,#d23f31)}.uopt.custom.on{box-shadow:0 0 0 2px var(--ink)}.uopt.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+
+/* What the AI did */
+.didlist{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-direction:column;gap:6px}.didlist li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:var(--sunk);font-size:14px}.didlist li::before{content:"";width:9px;height:9px;border-radius:50%;flex:none;background:var(--soft)}.didlist li.ok::before{background:var(--u-wont)}.didlist li.bad::before{background:var(--u-must)}.didlist li.wait::before{background:var(--u-could)}.didlist li span{flex:1;min-width:150px}
+
+/* Home: the command bar and what the AI said */
+.cmdbar{position:relative;flex-wrap:nowrap}.cmdbar>input{flex:1;font-size:16px;min-height:46px}.cmdbar>button.primary{flex:none;width:46px;min-height:46px;padding:0;display:grid;place-items:center}
+.cmdhints{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:5;display:flex;flex-direction:column;background:var(--page);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;overflow:hidden}.cmdhints:empty{display:none}
+.cmdhint{display:flex;align-items:center;gap:10px;padding:10px 14px;text-align:left;border-radius:0;background:none;color:var(--ink)}.cmdhint:hover,.cmdhint:focus{background:var(--sunk)}.cmdhint b{min-width:52px}.cmdhint span{color:var(--soft)}.cmdhint .ic{color:var(--accent)}
+.replycard{background:var(--side);border-radius:16px;padding:12px 16px;margin:12px 0}.replycard>.row small{text-transform:uppercase;letter-spacing:.08em;color:var(--accent);font-weight:600}.replycard .msg{border:0;padding:0;margin:0}
+.wrow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-bottom:1px solid var(--line)}.wrow.locked{color:var(--soft)}
+@media (max-width:800px){.cmdbar{flex-wrap:nowrap}.cmdbar>input{flex:1 1 auto}.cmdbar button{flex:none}}
+.slashbtn{font-size:22px;font-weight:600}
+.homeadd{margin:14px 0 0;min-height:44px}.widget{margin-top:14px}.widget>*{margin-top:0}
+.homereply:empty{display:none}

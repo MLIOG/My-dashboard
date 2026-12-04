@@ -24,12 +24,15 @@ const wrap = fn => async (...a) => {
 };
 
 export function firebaseStore(config) {
-  const app = initializeApp(config);
+  const app = initializeApp({ ...config, messagingSenderId: config.messagingSenderId || String(config.appId || '').split(':')[1] }); // the sender id is the project number, part of the app id
   const auth = A.getAuth(app);
   const db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) });
   const me = () => { if (!auth.currentUser) throw new Error('You are signed out.'); return auth.currentUser.uid; };
   const items = () => F.collection(db, 'users', me(), 'items');
   const vaultRef = () => F.doc(db, 'users', me(), 'vault', 'main');
+  const plain = name => F.collection(db, 'users', me(), name); // notifications only: 'push' and 'reminders'
+  const messaging = async () => { const M = await import('https://www.gstatic.com/firebasejs/12.12.0/firebase-messaging.js'); if (!(await M.isSupported())) throw new Error('This browser can’t show notifications from the dashboard.'); return [M, M.getMessaging(app)]; };
+  const wipePlain = async () => { for (const n of ['reminders', 'push']) { const docs = (await F.getDocsFromServer(plain(n))).docs; for (let i = 0; i < docs.length; i += 400) { const b = F.writeBatch(db); docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); } } };
   const pack = u => u && { uid: u.uid, email: u.email, verified: u.emailVerified, providers: u.providerData.map(p => p.providerId) };
   const stay = keep => A.setPersistence(auth, keep ? A.browserLocalPersistence : A.browserSessionPersistence);
   const google = () => { const p = new A.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
@@ -54,6 +57,7 @@ export function firebaseStore(config) {
       else throw new Error('Enter your password.');
     }),
     deleteAccount: wrap(async () => {
+      await wipePlain();
       const docs = (await F.getDocsFromServer(items())).docs;
       for (let i = 0; i < docs.length; i += 400) { const b = F.writeBatch(db); docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
       try { await F.deleteDoc(vaultRef()); } catch (e) { throw e.code === 'permission-denied' ? new Error('Your data was deleted, but the passphrase record was not. Publish the new database rules in Firebase (Firestore Database, Rules), then try again.') : e; }
@@ -84,6 +88,16 @@ export function firebaseStore(config) {
     },
     put: wrap((id, box) => F.setDoc(F.doc(items(), id), { ...box, at: F.serverTimestamp() })),
     del: wrap(id => F.deleteDoc(F.doc(items(), id))),
+    /* ----- notifications ----- */
+    pushToken: wrap(async reg => { const [M, m] = await messaging(); return M.getToken(m, { serviceWorkerRegistration: reg }); }),
+    dropPushToken: wrap(async () => { const [M, m] = await messaging(); await M.deleteToken(m).catch(() => {}); }),
+    setPushDevice: wrap((device, token, name) => F.setDoc(F.doc(plain('push'), device), { token, name, at: F.serverTimestamp() })),
+    delPushDevice: wrap(device => F.deleteDoc(F.doc(plain('push'), device))),
+    listPushDevices: wrap(async () => (await F.getDocsFromServer(plain('push'))).docs.map(d => ({ id: d.id, name: d.get('name') || 'A device' }))),
+    listReminders: wrap(async () => (await F.getDocsFromServer(plain('reminders'))).docs.map(d => ({ id: d.id, at: d.get('at')?.toMillis?.() || 0, title: d.get('title'), body: d.get('body'), tag: d.get('tag') || '' }))),
+    setReminder: wrap((id, r) => F.setDoc(F.doc(plain('reminders'), id), { at: F.Timestamp.fromMillis(r.at), title: r.title, body: r.body, tag: r.tag || '' })),
+    delReminder: wrap(id => F.deleteDoc(F.doc(plain('reminders'), id))),
+    wipeNotifications: wrap(wipePlain),
     clear: wrap(async () => {
       const docs = (await F.getDocsFromServer(items())).docs;
       for (let i = 0; i < docs.length; i += 400) {

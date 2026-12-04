@@ -1,0 +1,12 @@
+{
+  "name": "dashboard-reminders",
+  "private": true,
+  "description": "Sends the dashboard's reminders as notifications.",
+  "main": "index.js",
+  "engines": { "node": "22" },
+  "scripts": { "test": "node test.js" },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "firebase-functions": "^7.4.0"
+  }
+}
